@@ -10,6 +10,7 @@ import { PlaceSearch } from './components/PlaceSearch'
 import { Directions, TripInfo, TripSummary, type Panel } from './components/TripPanels'
 import { loadGraph, type Graph } from './lib/graph'
 import { distance } from './lib/format'
+import { STATIONS } from './lib/stations'
 import { CIVIC_CENTER, nameFor, SUGGESTIONS, type Place } from './lib/places'
 import { isPreset, PRESETS } from './lib/presets'
 import { distM, inspect, OutsideCoverage, plan, reach as reachFrom, timeTo } from './lib/routing'
@@ -77,7 +78,6 @@ export default function App() {
   const [destination, setDestination] = useState<Place>(shared.destination ?? SUGGESTIONS[1])
   const [mode, setModeState] = useState<Mode>(shared.mode)
   const [minutes, setMinutes] = useState(shared.minutes)
-  const [rawStations, setRawStations] = useState<Station[]>([])
 
   const [graph, setGraph] = useState<Graph | null>(null)
   const [graphError, setGraphError] = useState<string | null>(null)
@@ -133,13 +133,13 @@ export default function App() {
 
   const stations: ReachStation[] = useMemo(() => {
     if (!graph || !reach) return []
-    return rawStations
+    return STATIONS
       .filter((s) => distM([reach.origin.lon, reach.origin.lat], [s.point.lon, s.point.lat]) <= reach.radius_m)
       .map((s) => {
         const t = timeTo(graph, reach, s.point)
         return { ...s, reached: t !== null, minutes: t === null ? null : Math.max(1, Math.round(t / 60)) }
       })
-  }, [graph, reach, rawStations])
+  }, [graph, reach])
 
   const verb = reachVerb(preset)
 
@@ -325,7 +325,7 @@ export default function App() {
     <MapView graph={graph} profile={profile} slopeLayer={slopeLayer} route={route} showRoute={mode === 'route'}
       origin={origin.point} destination={destination.point} showDestination={mode === 'route'}
       inspected={inspected} tapped={tapped} hover={hover}
-      reach={reach} stations={stations} ring={ring} ringLabels={ringLabels} knob={knob} onStations={setRawStations}
+      reach={reach} stations={stations} ring={ring} ringLabels={ringLabels} knob={knob}
       fitKey={`${fitN}`} flyTo={flyTo} padding={padding}
       onTap={(p) => { setTapped(p); setLegend(false); setProfileOpen(false) }}
       onDrag={onDrag} onDragEnd={onDragEnd} />

@@ -133,10 +133,6 @@ export function risoStyle(plate: 'ground' | 'paper' = 'ground'): StyleSpecificat
   }
 }
 
-/** Rail stations only (BART, Muni Metro, Caltrain), for the list of places you can reach. */
-export const RAIL_STATION_FILTER: Expr =
-  ['all', ['match', ['get', 'class'], ['railway'], true, false], ['match', ['get', 'subclass'], ['station', 'halt', 'subway'], true, false]]
-
 export const STATION_FILTER: Expr =
   ['all', ['match', ['get', 'class'], ['railway'], true, false], ['match', ['get', 'subclass'], ['station', 'halt', 'subway', 'tram_stop'], true, false]]
 

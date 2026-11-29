@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Feature, FeatureCollection, Geometry } from 'geojson'
 import type { Graph } from '../lib/graph'
 import { COVERAGE } from '../lib/places'
-import { addRisoPatterns, RAIL_STATION_FILTER, RISO, risoStyle } from '../lib/riso'
+import { addRisoPatterns, RISO, risoStyle } from '../lib/riso'
 import { networkGeoJSON, type Reach } from '../lib/routing'
 import type { Coord, InspectResponse, Point, Profile, Route } from '../lib/types'
 import { Ring, type RingLabels, type Knob } from './Ring'
@@ -33,7 +33,7 @@ const point = (coordinates: Coord, properties: Record<string, unknown> = {}): Fe
 
 export interface Padding { top: number; right: number; bottom: number; left: number }
 export interface RingSpec { center: Point; meters: number }
-export interface Station { name: string; point: Point }
+export interface Station { name: string; point: Point; lines?: string }
 
 function el(className: string, html = '') {
   const d = document.createElement('div')
@@ -139,7 +139,6 @@ export function MapView(props: {
   onTap: (p: Point) => void
   onDrag: (which: 'origin' | 'destination', p: Point) => void
   onDragEnd: (which: 'origin' | 'destination', p: Point) => void
-  onStations?: (s: Station[]) => void
 }) {
   const box = useRef<HTMLDivElement>(null)
   const outer = useRef<maplibregl.Map | null>(null)
@@ -147,7 +146,6 @@ export function MapView(props: {
   const plate = useRef<HTMLDivElement | null>(null)
   const ready = useRef<maplibregl.Map[]>([])
   const markers = useRef<{ a?: maplibregl.Marker; b?: maplibregl.Marker; tap?: maplibregl.Marker; gap?: maplibregl.Marker; hover?: maplibregl.Marker; curbs: maplibregl.Marker[] }>({ curbs: [] })
-  const lastStations = useRef('')
   const [tick, setTick] = useState(0) // bumps when a plate finishes loading, so data effects re-run
   const [screen, setScreen] = useState<{ x: number; y: number; r: number; badgeAt: number } | null>(null)
   const latest = useRef(props)
@@ -197,6 +195,7 @@ export function MapView(props: {
     o.touchZoomRotate.disableRotation()
     addRisoPatterns(o)
     outer.current = o
+    if (import.meta.env.DEV) (window as unknown as { __evenMap: unknown }).__evenMap = o // for debugging in the console
 
     // the paper plate goes between the canvas and the markers, so pins stay on top of both
     const div = document.createElement('div')
@@ -243,21 +242,6 @@ export function MapView(props: {
       latest.current.onTap({ lat: ev.lngLat.lat, lon: ev.lngLat.lng })
     })
     o.getCanvas().style.cursor = 'pointer'
-
-    // stations come from the map tiles; read them once the view settles
-    o.on('idle', () => {
-      const cb = latest.current.onStations
-      if (!cb || !o.getSource('omt')) return
-      const seen = new Map<string, Station>()
-      for (const f of o.querySourceFeatures('omt', { sourceLayer: 'poi', filter: RAIL_STATION_FILTER })) {
-        const name = String(f.properties?.name ?? '')
-        const [lon, lat] = (f.geometry as GeoJSON.Point).coordinates
-        if (name && !seen.has(name)) seen.set(name, { name, point: { lat, lon } })
-      }
-      // only report a change, or setting the stations would trigger another idle, and so on
-      const key = [...seen.keys()].sort().join('|')
-      if (key !== lastStations.current) { lastStations.current = key; cb([...seen.values()]) }
-    })
 
     // A and B can be dragged; the route follows live, since it's computed right here
     const drag = (which: 'origin' | 'destination', mk: maplibregl.Marker) => {
