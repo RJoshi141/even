@@ -64,7 +64,7 @@ export function BackButton({ to, letter, onClick }: { to: string; letter: 'A' | 
   )
 }
 
-function Journey(p: PlannerProps) {
+export function Journey(p: PlannerProps) {
   const [picking, setPicking] = useState(false)
   const limits = PRESETS[p.preset]
   return (
@@ -186,7 +186,10 @@ function heading(route: { segments: { coordinates: [number, number][] }[] }) {
   return (Math.atan2((last[0] - first[0]) * Math.cos(lat), last[1] - first[1]) * 180) / Math.PI
 }
 
-function RouteAnswer(p: PlannerProps & { response: RouteResponse }) {
+type Part = { part?: 'all' | 'sign' | 'details'; signExtra?: React.ReactNode }
+
+export function RouteAnswer(p: PlannerProps & Part & { response: RouteResponse }) {
+  const part = p.part ?? 'all'
   const route = p.response.routes.find((r) => r.kind === 'fits_profile')!
   const s = route.summary, lim = p.response.profile
   const items = watchFor(route)
@@ -197,7 +200,7 @@ function RouteAnswer(p: PlannerProps & { response: RouteResponse }) {
   const steps = route.steps.filter((x) => x.maneuver !== 'arrive').length
   return (
     <>
-      <section className="sign" aria-label={`${duration(s.duration_s)} to ${p.destination}, ${distance(s.distance_m)}. ${verdict(route)}`}>
+      {part !== 'details' && <section className="sign" aria-label={`${duration(s.duration_s)} to ${p.destination}, ${distance(s.distance_m)}. ${verdict(route)}`}>
         <div className="sign-rule" aria-hidden="true" />
         <div className="sign-head">
           <span className="sign-arrow" aria-hidden="true">
@@ -229,7 +232,9 @@ function RouteAnswer(p: PlannerProps & { response: RouteResponse }) {
           <Bullet tone={s.steps && lim.avoid_steps ? 'bad' : 'ok'} value={String(s.steps)} label={<>Steps on<br />the way</>} side="end"
             tip={s.steps ? `This route has ${s.steps} set${s.steps > 1 ? 's' : ''} of stairs or steps, because there was no step-free way within your limits.` : 'No stairs or steps anywhere on this route.'} />
         </div>
-      </section>
+        {p.signExtra}
+      </section>}
+      {part !== 'sign' && <>
 
       {!route.reaches_destination && route.gap_m !== null && (
         <p className="pl-note">It stops {distance(route.gap_m)} short of {p.destination}: that's the closest point within your limits.</p>
@@ -239,7 +244,7 @@ function RouteAnswer(p: PlannerProps & { response: RouteResponse }) {
         <div className="pl-head"><h3>The hills on the way</h3><span className="limits-key"><i />Your limits</span></div>
         <div className="pl-chart">
           <SlopeChart route={route} profile={lim} onHover={p.onHover} />
-          <div className="pl-chart-ends"><LetterPin letter="A" size={18} /><span>hover to find it on the map</span><LetterPin letter="B" size={18} /></div>
+          <div className="pl-chart-ends"><LetterPin letter="A" size={18} /><span>hover or drag along it to find the spot</span><LetterPin letter="B" size={18} /></div>
         </div>
       </section>
 
@@ -258,20 +263,22 @@ function RouteAnswer(p: PlannerProps & { response: RouteResponse }) {
         <Directions response={p.response} origin={p.origin} destination={p.destination}
           onHover={p.onHover} onFocusStep={p.onFocusStep} showHeader={false} />
       </section>
+      </>}
     </>
   )
 }
 
 // ---------- the answer for reach ----------
 
-function ReachAnswer(p: PlannerProps) {
+export function ReachAnswer(p: PlannerProps & Part) {
+  const part = p.part ?? 'all'
   const r = p.reach
   const reached = p.stations.filter((s) => s.reached).sort((a, b) => (a.minutes ?? 0) - (b.minutes ?? 0))
   const pct = r?.nearby_m ? Math.round((r.sidewalk_m / r.nearby_m) * 100) : 0
   const fill = `${((p.minutes - REACH_MIN) / (REACH_MAX - REACH_MIN)) * 100}%`
   return (
     <>
-      <section className="sign" aria-label={`In ${p.minutes} minutes you can reach ${pct}% of paths and ${reached.length} stations`}>
+      {part !== 'details' && <section className="sign" aria-label={`In ${p.minutes} minutes you can reach ${pct}% of paths and ${reached.length} stations`}>
         <div className="sign-rule" aria-hidden="true" />
         <div className="sign-head">
           <span className="sign-arrow" aria-hidden="true"><CircleDot size={24} strokeWidth={3} /></span>
@@ -297,7 +304,9 @@ function ReachAnswer(p: PlannerProps) {
           <Bullet tone="ink" value={String(reached.length)} label={<>{reached.length === 1 ? 'Station' : 'Stations'}<br />in reach</>} side="end"
             tip={`BART, Muni Metro and Caltrain stations you can get to within your limits in ${p.minutes} minutes. They turn black on the map. Pick one below to route there.`} />
         </div>
-      </section>
+        {p.signExtra}
+      </section>}
+      {part !== 'sign' && <>
 
       <section className="pl-block" aria-label="How to read the ring">
         <div className="pl-tags">
@@ -328,6 +337,7 @@ function ReachAnswer(p: PlannerProps) {
           </ul>
         )}
       </section>
+      </>}
     </>
   )
 }

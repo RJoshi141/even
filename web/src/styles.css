@@ -1202,3 +1202,61 @@ button.pl-row:hover { box-shadow: none; }
 @keyframes st-halo { from { transform: scale(0.5); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
 .st-mark.hl .st-tag { opacity: 1; left: 30px; }
 .station-row:hover .station-disc, .station-row:focus-visible .station-disc { background: var(--brand); }
+
+/* ---------- phone: the desktop plan's dark pieces, sized for a thumb ---------- */
+
+.app.mobile .m-top { z-index: 5; }
+.app.mobile .m-top .pl-tabs { padding-left: 8px; }
+.app.mobile .m-top .pl-tabs button { padding: 7px 12px 8px; font-size: 11px; }
+.app.mobile .m-top .pl-tabs button[aria-selected='true'] { padding-bottom: 10px; }
+.app.mobile .pl-row { min-height: 46px; padding-top: 6px; padding-bottom: 6px; grid-template-columns: 34px auto minmax(0, 1fr) auto; }
+.app.mobile .pl-val { font-size: 15px; }
+.app.mobile .pl-swap { top: 29px; width: 34px; height: 34px; }
+.app.mobile .pl-line.has-back .pl-row { padding-right: 92px; }
+.app.mobile .pl-line .back-btn { right: 54px; }
+.app.mobile .pl-pick { grid-template-columns: 1fr 1fr; }
+.app.mobile .pl-pick-tile .d { display: none; }
+.app.mobile .controls { top: 226px; }
+
+.app.mobile .m-bottom .sign { padding: 12px 14px 0; }
+.app.mobile .m-bottom .sign-rule { margin-bottom: 10px; }
+.app.mobile .m-bottom .sign-arrow { width: 36px; height: 36px; }
+.app.mobile .m-bottom .sign-dest strong { font-size: 17px; }
+.app.mobile .m-bottom .sign-time { margin-top: 10px; padding-top: 10px; }
+.app.mobile .m-bottom .sign-time strong { font-size: 34px; }
+.app.mobile .m-bottom .sign-bullets { margin-top: 10px; padding-top: 10px; gap: 6px; }
+.app.mobile .m-bottom .sign-bullet b { width: 32px; height: 32px; font-size: 11px; }
+.app.mobile .m-bottom .sign-bullet span { font-size: 9px; }
+.app.mobile .m-bottom .sign-range { margin-top: 8px; }
+
+/* the way into the details, along the bottom of the sign */
+.m-details {
+  display: flex; align-items: center; justify-content: space-between; width: calc(100% + 28px);
+  margin: 12px -14px 0; padding: 12px 14px; min-height: 46px;
+  background: var(--brand); color: #fff; border: 0; border-top: 2px solid var(--ink);
+  font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+}
+.m-details:active { background: var(--brand-press); }
+
+/* explainers open upward at the bottom of the screen, and on tap */
+.m-bottom .tip-box { top: auto; bottom: calc(100% + 10px); }
+.m-bottom .tip-box::before { top: auto; bottom: -7px; transform: rotate(225deg); }
+.tip:focus .tip-box { opacity: 1; transform: none; }
+
+/* the details: a sheet that rises from the bottom */
+.m-scrim { place-items: end stretch; padding: 0; }
+.m-sheet {
+  width: 100%; max-height: 82vh; display: flex; flex-direction: column;
+  background: var(--paper); border-top: 2px solid var(--ink);
+  box-shadow: 0 -6px 0 rgb(0 0 0 / 0.15);
+  animation: sheet-up 0.28s cubic-bezier(.2,.9,.3,1);
+}
+@keyframes sheet-up { from { transform: translateY(40%); opacity: 0; } }
+.m-sheet-head {
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 18px 16px 12px; border-bottom: 1.5px solid var(--hairline);
+}
+.m-sheet-head strong { font-size: 15px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-grip { position: absolute; left: 50%; top: 7px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--hairline); }
+.m-sheet-body { overflow-y: auto; padding: 16px 16px max(24px, env(safe-area-inset-bottom)); display: grid; gap: 22px; }
+.m-sheet-body .pl-hint { display: none; }

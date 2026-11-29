@@ -1,14 +1,14 @@
-import { Check, ChevronLeft, MapPin, ChevronRight, CircleDot, Link2, LoaderCircle, Route as RouteIcon, TriangleExclamationPoint, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, ChevronUp, Link2, LoaderCircle, MapPin, TriangleExclamationPoint, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Wordmark } from './components/icons'
 import { MapView, type Padding, type RingSpec, type Station } from './components/MapView'
-import { REACH_MAX, REACH_MIN, ReachPanel, reachVerb, type ReachStation } from './components/ReachPanel'
+import { REACH_MAX, REACH_MIN, reachVerb, type ReachStation } from './components/ReachPanel'
 import type { Knob, RingLabels } from './components/Ring'
 import { Onboarding } from './components/Onboarding'
-import { InspectCard, Legend, MapButtons, PlacesCard, ProfilePanel } from './components/Panels'
+import { InspectCard, Legend, MapButtons } from './components/Panels'
 import { PlaceSearch } from './components/PlaceSearch'
-import { Planner } from './components/Planner'
-import { Directions, TripInfo, TripSummary, type Panel } from './components/TripPanels'
+import { Journey, Planner, ReachAnswer, RouteAnswer } from './components/Planner'
+import type { Panel } from './components/TripPanels'
 import { loadGraph, type Graph } from './lib/graph'
 import { distance } from './lib/format'
 import { STATIONS } from './lib/stations'
@@ -373,7 +373,7 @@ export default function App() {
   )
 
   const padding: Padding = mobile
-    ? { top: 130, right: 84, bottom: tapped ? 290 : 300, left: 36 }
+    ? { top: 232, right: 72, bottom: tapped ? 290 : mode === 'reach' ? 300 : 262, left: 30 }
     : { top: 70, right: 90, bottom: tapped ? 300 : 70, left: 70 }
 
   const map = (
@@ -391,60 +391,56 @@ export default function App() {
     if (mobile) setSheet(null)
   }
 
-  const modeSwitch = (
-    <div className="mode-seg brutal" role="radiogroup" aria-label="What to show">
-      <button role="radio" aria-checked={mode === 'route'} onClick={() => setMode('route')}>
-        <RouteIcon size={15} strokeWidth={2.5} aria-hidden="true" /> Route A to B
-      </button>
-      <button role="radio" aria-checked={mode === 'reach'} onClick={() => setMode('reach')}>
-        <CircleDot size={15} strokeWidth={2.5} aria-hidden="true" /> Reach from A
-      </button>
-    </div>
-  )
-
-  const reachPanel = (compact: boolean) => (
-    <ReachPanel reach={reach} minutes={minutes} onMinutes={setMinutes} verb={verb} origin={origin.name}
-      stations={stations} onRouteTo={routeTo} compact={compact} onHoverStation={setHoverStation} />
-  )
-
   const search = searching && (
     <PlaceSearch which={searching} onPick={(p) => choose(searching, p)} onClose={() => setSearching(null)} />
   )
 
-  // ---- phone: the map is the screen, like the iOS app ----
+  // ---- phone: the map is the screen, with the same dark pieces as the desktop plan ----
+  const planProps = {
+    mode, onMode: setMode, origin: origin.name, destination: destination.name, backTo, onBack: goBack,
+    onEdit: setSearching, onSwap: swap, preset, onPreset: setPreset, status: null,
+    response, onHover: setHover, onFocusStep: focusStep, onHoverStation: setHoverStation,
+    reach, minutes, onMinutes: setMinutes, verb, stations, onRouteTo: routeTo,
+  }
+  const detailsButton = (
+    <button className="m-details" onClick={() => setSheet('info')} aria-haspopup="dialog">
+      {mode === 'reach' ? 'Stations and how to read the ring' : 'Hills, curbs and steps'}
+      <ChevronUp size={16} strokeWidth={3} aria-hidden="true" />
+    </button>
+  )
+
   if (mobile) {
+    const reachReady = mode === 'reach' && graph
     return (
       <div className="app mobile">
         <div className="map-wrap">{map}</div>
-        <div className="m-top">
-          <PlacesCard origin={origin.name} destination={destination.name} onEdit={setSearching} onSwap={swap}
-            backTo={backTo} onBack={goBack} />
+        <div className="m-top pl">
+          <Journey {...planProps} />
         </div>
         <div className="controls">
-          {profileOpen && <ProfilePanel preset={preset} onChange={(p) => { setPreset(p); setProfileOpen(false) }} onSetUpAgain={setUpAgain} />}
-          {!profileOpen && legend && <Legend profile={profile} mode={mode} />}
+          {legend && <Legend profile={profile} mode={mode} />}
           <MapButtons legend={legend} slope={slopeLayer}
-            onLegend={() => { setLegend(!legend); setProfileOpen(false) }} onSlope={() => setSlopeLayer(!slopeLayer)} onFit={refit}
-            profile={{ preset, open: profileOpen, onToggle: () => { setProfileOpen(!profileOpen); setLegend(false) } }} />
+            onLegend={() => setLegend(!legend)} onSlope={() => setSlopeLayer(!slopeLayer)} onFit={refit} />
         </div>
-        <div className="m-bottom">
-          {inspectCard || (
-            <div style={{ display: 'grid', gap: 10 }}>
-              {modeSwitch}
-              {mode === 'reach'
-                ? (graph ? reachPanel(true) : status)
-                : status || (response && <TripSummary response={response} panel={sheet} onPanel={setSheet} />)}
-            </div>
-          )}
+        <div className="m-bottom pl">
+          {inspectCard || (reachReady
+            ? <ReachAnswer {...planProps} part="sign" signExtra={detailsButton} />
+            : status || (response && <RouteAnswer {...planProps} response={response} part="sign" signExtra={detailsButton} />))}
         </div>
-        {sheet && response && (
-          <div className="scrim" onClick={() => setSheet(null)}>
-            <div className="popup brutal" role="dialog" aria-modal="true" aria-label={sheet === 'info' ? 'Trip info' : 'Directions'}
-              onClick={(e) => e.stopPropagation()}>
-              <button className="btn icon close" onClick={() => setSheet(null)} aria-label="Close" autoFocus><X size={15} strokeWidth={3} /></button>
-              {sheet === 'info'
-                ? <TripInfo response={response} origin={origin.name} destination={destination.name} />
-                : <Directions response={response} origin={origin.name} destination={destination.name} onFocusStep={focusStep} />}
+        {sheet && (mode === 'reach' ? reachReady : response) && (
+          <div className="scrim m-scrim" onClick={() => setSheet(null)}>
+            <div className="m-sheet" role="dialog" aria-modal="true"
+              aria-label={mode === 'reach' ? 'Stations within reach' : 'Route details'} onClick={(e) => e.stopPropagation()}>
+              <div className="m-sheet-head">
+                <span className="m-grip" aria-hidden="true" />
+                <strong>{mode === 'reach' ? `Reach · ${minutes} min` : `${origin.name} → ${destination.name}`}</strong>
+                <button className="btn icon" onClick={() => setSheet(null)} aria-label="Close" autoFocus><X size={15} strokeWidth={3} /></button>
+              </div>
+              <div className="m-sheet-body pl">
+                {mode === 'reach'
+                  ? <ReachAnswer {...planProps} part="details" />
+                  : response && <RouteAnswer {...planProps} response={response} part="details" />}
+              </div>
             </div>
           </div>
         )}
@@ -482,6 +478,7 @@ export default function App() {
         <footer className="side-foot">
           <span>Routed in your browser from OpenStreetMap, DataSF and USGS data.</span>
           <span style={{ display: 'flex', gap: 10, flex: 'none' }}>
+            <button className="link-btn" style={{ fontSize: 'inherit', padding: 0 }} onClick={setUpAgain}>Intro</button>
             <a href={CASE_STUDY} target="_blank" rel="noreferrer">Case study</a>
             <a href={REPO} target="_blank" rel="noreferrer">Code</a>
           </span>
