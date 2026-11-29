@@ -1355,5 +1355,5 @@ button.pl-row:hover { box-shadow: none; }
 .side .sign-range::-webkit-slider-thumb { box-shadow: 0 0 0 2px #0c0b0a; }
 .side .pl-tag.key i.key-drag { display: inline-grid; place-items: center; font-weight: 800; }
 
-/* reach: the sign's mark is just the ring, no tile */
-.sign-arrow.plain { background: none; box-shadow: none; color: #7c9dff; width: 42px; }
+/* reach: no mark on the sign, the name leads */
+.sign-head.no-mark { grid-template-columns: minmax(0, 1fr) auto; }
