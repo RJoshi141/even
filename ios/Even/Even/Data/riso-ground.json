@@ -61,7 +61,7 @@
    "id": "ground",
    "type": "background",
    "paint": {
-    "background-color": "#ff6a13"
+    "background-color": "#ff7518"
    }
   },
   {
@@ -157,7 +157,7 @@
    "source-layer": "building",
    "minzoom": 14,
    "paint": {
-    "fill-color": "#ee5c0b",
+    "fill-color": "#f2690f",
     "fill-opacity": [
      "interpolate",
      [

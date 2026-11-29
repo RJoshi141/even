@@ -41,6 +41,8 @@ for (const plate of ['ground', 'paper'] as const) {
   // our layers go under the map labels, so street names stay readable
   const at = s.layers.findIndex((l: any) => l.id === 'street-names')
   s.layers.splice(at, 0, ...data)
-  writeFileSync(`${OUT}riso-${plate}.json`, JSON.stringify(s, null, 1))
+  // on the phone the web's orange reads redder, so iOS prints it a touch more yellow
+  const json = JSON.stringify(s, null, 1).replace(/#ff6a13/gi, '#ff7518').replace(/#ee5c0b/gi, '#f2690f')
+  writeFileSync(`${OUT}riso-${plate}.json`, json)
 }
 console.log('ok')

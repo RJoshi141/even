@@ -6,7 +6,8 @@ import UIKit
 // riso-ground.json is orange with paper streets, riso-paper.json (inside the ring) swaps them.
 
 enum Riso {
-    static let orange = UIColor(red: 1, green: 106 / 255, blue: 19 / 255, alpha: 1)        // #FF6A13
+    // a touch more yellow than the web's #FF6A13: on the phone the same hex reads redder
+    static let orange = UIColor(red: 1, green: 117 / 255, blue: 24 / 255, alpha: 1)        // #FF7518
     static let paper = UIColor(red: 252 / 255, green: 251 / 255, blue: 248 / 255, alpha: 1)  // #FCFBF8
     static let ink = UIColor(red: 21 / 255, green: 18 / 255, blue: 15 / 255, alpha: 1)       // #15120F
 
