@@ -1060,3 +1060,46 @@ kbd { font-family: var(--font); font-weight: 800; font-size: 13px; height: 26px;
 }
 .edge-tab:hover { background: #fff; width: 28px; }
 .app.collapsed .edge-tab { left: 0; margin-left: 0; }
+
+/* ---------- dark containers in the plan ----------
+   The things you act on and the answers read as ink panels, like the sign. Long reading
+   (the steps, the station list, the "why" line) stays on paper, where text is easiest to read. */
+
+.pl { --dark: var(--riso-ink); --dark-2: #23201c; --dark-line: rgb(255 255 255 / 0.14); --dark-mute: #aaa59c; }
+
+/* the trip card and its folder tab */
+.pl-tabs button[aria-selected='true'] { background: var(--dark); color: #fff; }
+.pl-card { background: var(--dark); color: #fff; }
+.pl-rows > * + * { border-top-color: var(--dark-line); }
+button.pl-row:hover { background: var(--dark-2); }
+.pl-key { color: var(--dark-mute); }
+.pl-val small { color: var(--dark-mute); }
+.pl-as-icon { color: #fff; }
+.pl-chev { color: var(--dark-mute); }
+.pl-swap { box-shadow: none; }
+.pl-swap:hover { background: #fff; }
+.pl-minutes { color: #fff; }
+.pl-stepper .btn.icon { box-shadow: none; }
+.pl-stepper .btn.icon:disabled { opacity: 0.35; }
+.pl-pick-tile { background: var(--dark-2); color: #fff; border-color: rgb(255 255 255 / 0.3); }
+.pl-pick-tile:hover { background: #2e2a25; border-color: #fff; box-shadow: none; transform: none; }
+.pl-pick-tile[aria-checked='true'] { background: var(--brand); border-color: #fff; box-shadow: none; }
+
+/* the hill chart, on a dark panel: over-limit bars flip to paper so they still show */
+.pl-chart { --over: #f2efe8; background: var(--dark); border-color: var(--ink); color: #fff; box-shadow: var(--shadow-sm); }
+.pl-chart .chart-zero { stroke: rgb(255 255 255 / 0.3); }
+.pl-chart .chart-limit { stroke: rgb(255 255 255 / 0.55); }
+.pl-chart .chart-readout, .pl-chart-ends { color: var(--dark-mute); }
+
+/* watch-for and key chips: dark, with the colored mark doing the talking */
+.pl-tag { background: var(--dark); color: #fff; border-color: var(--ink); }
+.pl-tag b { border: 0; color: #fff; background: #5d5850; }
+.pl-tag.warn, .pl-tag.mod, .pl-tag.unk, .pl-tag.ok { background: var(--dark); }
+.pl-tag.warn b { background: #d9342b; }
+.pl-tag.mod b { background: var(--moderate); }
+.pl-tag.ok { color: #fff; }
+.pl-tag.key .key-ink { background: #fff; }
+.pl-tag.key .key-dots { background: radial-gradient(circle, #fff 1.4px, transparent 1.6px) 0 50% / 6px 4px repeat-x; }
+.pl-tag.key i.key-drag { background: #fff; color: var(--riso-ink); box-shadow: 0 0 0 1.5px var(--dark), 0 0 0 3px #fff; }
+/* light buttons sitting on a dark card keep their ink */
+.pl-swap, .pl-stepper .btn.icon { color: var(--ink); }

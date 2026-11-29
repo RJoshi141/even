@@ -82,10 +82,10 @@ export function SlopeChart({ route, profile, onHover }: {
     <div>
       <svg className="chart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img"
         aria-label={`Slope along the route. ${spoken}`} onPointerMove={move} onPointerLeave={leave}>
-        <line x1={0} x2={W} y1={y(0)} y2={y(0)} stroke="rgb(0 0 0 / 0.2)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+        <line className="chart-zero" x1={0} x2={W} y1={y(0)} y2={y(0)} stroke="rgb(0 0 0 / 0.2)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
         {bars.map((b) => <rect key={b.key} x={b.x} y={b.y} width={b.w} height={Math.max(b.h, 1)} fill={b.color} />)}
         {[profile.max_uphill, -profile.max_downhill].map((g) => (
-          <line key={g} x1={0} x2={W} y1={y(g)} y2={y(g)} stroke="var(--muted)" strokeWidth={1}
+          <line key={g} className="chart-limit" x1={0} x2={W} y1={y(g)} y2={y(g)} stroke="var(--muted)" strokeWidth={1}
             strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
         ))}
         {cursor !== null && (
