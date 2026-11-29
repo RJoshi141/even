@@ -151,12 +151,27 @@ private struct MapMarks: View {
     /// Reach: wherever the dial was last turned. Route: the side of the rim that keeps it off A and B.
     private func badgeAngle(_ ring: (center: CGPoint, radius: CGFloat)) -> Double {
         if plan.mode == .reach { return plan.ringDrag?.angle ?? reachAngle }
-        let pins = [plan.origin.point, plan.destination.point].map { controller.point(for: $0) }
-            .filter { hypot($0.x - ring.center.x, $0.y - ring.center.y) > ring.radius * 0.6 }
-            .map { atan2($0.x - ring.center.x, -($0.y - ring.center.y)) * 180 / .pi }
-        func gap(_ a: Double, _ b: Double) -> Double { abs((a - b + 540).truncatingRemainder(dividingBy: 360) - 180) }
-        func clearance(_ a: Double) -> Double { pins.map { gap(a, $0) }.min() ?? 360 }
-        return [40.0, -40, 65, -65].reduce(40.0) { best, a in clearance(a) > clearance(best) + 25 ? a : best }
+        // compass angles of the pins that sit out near the rim
+        var pins: [Double] = []
+        for place in [plan.origin.point, plan.destination.point] {
+            let p = controller.point(for: place)
+            let dx = Double(p.x - ring.center.x), dy = Double(p.y - ring.center.y)
+            if (dx * dx + dy * dy).squareRoot() > Double(ring.radius) * 0.6 {
+                pins.append(atan2(dx, -dy) * 180 / .pi)
+            }
+        }
+        func gap(_ a: Double, _ b: Double) -> Double {
+            let d = (a - b + 540).truncatingRemainder(dividingBy: 360) - 180
+            return abs(d)
+        }
+        func clearance(_ a: Double) -> Double {
+            var best = 360.0
+            for p in pins { best = min(best, gap(a, p)) }
+            return best
+        }
+        var best = 40.0
+        for a in [-40.0, 65, -65] where clearance(a) > clearance(best) + 25 { best = a }
+        return best
     }
 
     @ViewBuilder
@@ -190,7 +205,7 @@ private struct MapMarks: View {
         let perMin = 60 * plan.profile.speedMps
         let meters = min(max(Double(d / controller.pointsPerMeter(at: c)), Double(Plan.reachMin) * perMin),
                          Double(Plan.reachMax) * perMin)
-        let angle = atan2(dx, -dy) * 180 / .pi
+        let angle = Double(atan2(dx, -dy)) * 180 / .pi
         reachAngle = angle
         plan.ringDrag = (angle, meters)
         plan.setMinutes(Int((meters / perMin).rounded()))

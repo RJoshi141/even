@@ -112,9 +112,9 @@ final class RisoMapController: NSObject, MLNMapViewDelegate {
 
     // MARK: data
 
-    private static func coord(_ c: [Double]) -> CLLocationCoordinate2D { .init(latitude: c[1], longitude: c[0]) }
+    nonisolated private static func coord(_ c: [Double]) -> CLLocationCoordinate2D { .init(latitude: c[1], longitude: c[0]) }
 
-    private static func line(_ c: [[Double]], _ attributes: [String: Any] = [:]) -> MLNPolylineFeature {
+    nonisolated private static func line(_ c: [[Double]], _ attributes: [String: Any] = [:]) -> MLNPolylineFeature {
         var pts = c.map(coord)
         let f = MLNPolylineFeature(coordinates: &pts, count: UInt(pts.count))
         f.attributes = attributes
