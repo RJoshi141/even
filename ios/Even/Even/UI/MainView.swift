@@ -7,6 +7,7 @@ struct MainView: View {
     @State private var controller = RisoMapController()
     @State private var editing: Plan.Which?
     @State private var expanded = false
+    @AppStorage("onboarded") private var onboarded = true
     @State private var details = false
     @State private var legend = false
     @State private var slope = false
@@ -31,7 +32,8 @@ struct MainView: View {
                             LegendCard(profile: plan.profile, mode: plan.mode)
                                 .transition(.scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
                         }
-                        MapButtons(legend: $legend.animation(.snappy), slope: $slope) { plan.refit() }
+                        MapButtons(legend: $legend.animation(.snappy), slope: $slope, onFit: { plan.refit() },
+                                   onIntro: { withAnimation(.smooth(duration: 0.6)) { onboarded = false } })
                     }
                     .opacity(expanded ? 0 : 1)
                     .allowsHitTesting(!expanded)

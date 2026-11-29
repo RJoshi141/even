@@ -6,6 +6,7 @@ struct MapButtons: View {
     @Binding var legend: Bool
     @Binding var slope: Bool
     var onFit: () -> Void
+    var onIntro: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 0) {
@@ -14,6 +15,8 @@ struct MapButtons: View {
             button("square.3.layers.3d", "Slope layer", on: slope) { slope.toggle() }
             Rectangle().fill(Color.risoInk).frame(height: 2)
             button("viewfinder", "Fit on screen", on: false, action: onFit)
+            Rectangle().fill(Color.risoInk).frame(height: 2)
+            button("questionmark", "How Even works", on: false, action: onIntro)
         }
         .frame(width: 44)
         .fixedSize()
