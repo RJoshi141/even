@@ -1355,5 +1355,10 @@ button.pl-row:hover { box-shadow: none; }
 .side .sign-range::-webkit-slider-thumb { box-shadow: 0 0 0 2px #0c0b0a; }
 .side .pl-tag.key i.key-drag { display: inline-grid; place-items: center; font-weight: 800; }
 
-/* reach: no mark on the sign, the name leads */
-.sign-head.no-mark { grid-template-columns: minmax(0, 1fr) auto; }
+/* reach: the time leads, with how much is in reach beside it */
+.sign-time.reach-time, .app.mobile .m-bottom .sign-time.reach-time {
+  flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 12px;
+  margin-top: 0; padding-top: 0; border-top: 0;
+}
+.reach-time-text { display: grid; gap: 8px; min-width: 0; }
+.reach-time-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
