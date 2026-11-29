@@ -95,6 +95,40 @@ export default function App() {
   const [flyTo, setFlyTo] = useState<{ coord: Coord; n: number } | null>(null)
   const [fitN, setFitN] = useState(0)
   const [dragging, setDragging] = useState(false)
+
+  // ---- going back: each of A and B remembers where it was before ----
+  type Which = 'origin' | 'destination'
+  const [trail, setTrail] = useState<Record<Which, Place[]>>({ origin: [], destination: [] })
+  const committed = useRef<Record<Which, Place>>({ origin, destination })
+  const restoring = useRef<Record<Which, boolean>>({ origin: false, destination: false })
+  const samePoint = (a: Place, b: Place) =>
+    Math.abs(a.point.lat - b.point.lat) < 1e-6 && Math.abs(a.point.lon - b.point.lon) < 1e-6
+  useEffect(() => {
+    if (dragging) return // a drag is one move, recorded when it's let go
+    for (const [which, now] of [['origin', origin], ['destination', destination]] as const) {
+      const before = committed.current[which]
+      committed.current[which] = now
+      if (samePoint(before, now)) continue // only the name changed (an address arrived)
+      if (restoring.current[which]) { restoring.current[which] = false; continue }
+      setTrail((h) => ({ ...h, [which]: [...h[which].filter((x) => !samePoint(x, before)), before].slice(-10) }))
+    }
+  }, [origin, destination, dragging])
+
+  function goBack(which: Which) {
+    const stack = trail[which]
+    const prev = stack[stack.length - 1]
+    if (!prev) return
+    restoring.current[which] = true
+    setTrail((h) => ({ ...h, [which]: h[which].slice(0, -1) }))
+    if (which === 'origin') setOrigin(prev)
+    else setDestination(prev)
+    setTapped(null)
+    refit()
+  }
+  const backTo = {
+    origin: trail.origin.at(-1)?.name ?? null,
+    destination: trail.destination.at(-1)?.name ?? null,
+  }
   const [copied, setCopied] = useState(false)
 
   const mobile = useIsMobile()
@@ -382,7 +416,8 @@ export default function App() {
       <div className="app mobile">
         <div className="map-wrap">{map}</div>
         <div className="m-top">
-          <PlacesCard origin={origin.name} destination={destination.name} onEdit={setSearching} onSwap={swap} />
+          <PlacesCard origin={origin.name} destination={destination.name} onEdit={setSearching} onSwap={swap}
+            backTo={backTo} onBack={goBack} />
         </div>
         <div className="controls">
           {profileOpen && <ProfilePanel preset={preset} onChange={(p) => { setPreset(p); setProfileOpen(false) }} onSetUpAgain={setUpAgain} />}
@@ -437,6 +472,7 @@ export default function App() {
         </header>
         <div className="side-scroll">
           <Planner mode={mode} onMode={setMode} origin={origin.name} destination={destination.name}
+            backTo={backTo} onBack={goBack}
             onEdit={setSearching} onSwap={swap} preset={preset} onPreset={setPreset}
             status={mode === 'reach' ? (graph ? null : status) : status}
             response={response} onHover={setHover} onFocusStep={focusStep}

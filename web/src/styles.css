@@ -1175,3 +1175,19 @@ button.pl-row:hover { box-shadow: none; }
 .sign-bullet .tip-box, .sign-status .tip-box {
   font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--ink); line-height: 1.45;
 }
+
+/* ---------- back to the previous A or B ---------- */
+
+.pl-line, .place-line { position: relative; display: flex; align-items: center; }
+.pl-line .pl-row, .place-line .place-row { flex: 1; min-width: 0; }
+.pl-line.has-back .pl-row { padding-right: 98px; }
+.pl-rows > .pl-line + *, .pl-rows > * + .pl-line { border-top: 1.5px solid var(--dark-line, var(--hairline)); }
+.back-btn {
+  flex: none; width: 30px; height: 30px; display: grid; place-items: center; padding: 0;
+  border: 1.5px solid currentColor; border-radius: 50%; background: none; color: inherit;
+  animation: pop-in-svg 0.25s cubic-bezier(.3,1.5,.5,1);
+}
+.pl-line .back-btn { position: absolute; right: 58px; top: 50%; margin-top: -15px; color: #fff; border-color: rgb(255 255 255 / 0.45); }
+.pl-line .back-btn:hover, .pl-line .back-btn:focus-visible { background: #fff; color: var(--ink); border-color: #fff; }
+.place-line .back-btn { margin-right: 6px; border-color: var(--ink); }
+.place-line .back-btn:hover { background: var(--ink); color: var(--paper); }

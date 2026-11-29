@@ -3,7 +3,7 @@
 //   the sign              the answer, like a station's wayfinding sign
 //   the hills, why, steps the details, all in one scroll (no hidden tabs)
 
-import { ArrowUp, ArrowUpDown, ChevronDown, ChevronRight, CircleDot, Minus, Plus, Route as RouteIcon } from 'lucide-react'
+import { ArrowUp, ArrowUpDown, Undo2, ChevronDown, ChevronRight, CircleDot, Minus, Plus, Route as RouteIcon } from 'lucide-react'
 import { useId, useState } from 'react'
 import { avoided, verdict, watchFor } from '../lib/copy'
 import { distance, duration } from '../lib/format'
@@ -25,6 +25,8 @@ export interface PlannerProps {
   destination: string
   onEdit: (which: 'origin' | 'destination') => void
   onSwap: () => void
+  backTo: { origin: string | null; destination: string | null }
+  onBack: (which: 'origin' | 'destination') => void
   preset: PresetName
   onPreset: (p: PresetName) => void
   status: React.ReactNode // loading or error, when there's no answer yet
@@ -52,6 +54,15 @@ export function Planner(p: PlannerProps) {
 
 // ---------- the question: FROM · TO (or IN) · AS ----------
 
+/** Puts A or B back where it was before the last change. */
+export function BackButton({ to, letter, onClick }: { to: string; letter: 'A' | 'B'; onClick: () => void }) {
+  return (
+    <button className="back-btn" onClick={onClick} aria-label={`Move ${letter} back to ${to}`} title={`Back to ${to}`}>
+      <Undo2 size={15} strokeWidth={2.75} aria-hidden="true" />
+    </button>
+  )
+}
+
 function Journey(p: PlannerProps) {
   const [picking, setPicking] = useState(false)
   const limits = PRESETS[p.preset]
@@ -68,18 +79,24 @@ function Journey(p: PlannerProps) {
 
       <div className="pl-card brutal">
         <div className="pl-rows">
-          <button className="pl-row" onClick={() => p.onEdit('origin')} aria-label={`From ${p.origin}. Change`}>
-            <span className="pl-key">From</span>
-            <LetterPin letter="A" size={22} />
-            <span className="pl-val">{p.origin}</span>
-          </button>
+          <div className={`pl-line ${p.backTo.origin ? 'has-back' : ''}`}>
+            <button className="pl-row" onClick={() => p.onEdit('origin')} aria-label={`From ${p.origin}. Change`}>
+              <span className="pl-key">From</span>
+              <LetterPin letter="A" size={22} />
+              <span className="pl-val">{p.origin}</span>
+            </button>
+            {p.backTo.origin && <BackButton to={p.backTo.origin} letter="A" onClick={() => p.onBack('origin')} />}
+          </div>
 
           {p.mode === 'route' ? (
-            <button className="pl-row" onClick={() => p.onEdit('destination')} aria-label={`To ${p.destination}. Change`}>
-              <span className="pl-key">To</span>
-              <LetterPin letter="B" size={22} />
-              <span className="pl-val">{p.destination}</span>
-            </button>
+            <div className={`pl-line ${p.backTo.destination ? 'has-back' : ''}`}>
+              <button className="pl-row" onClick={() => p.onEdit('destination')} aria-label={`To ${p.destination}. Change`}>
+                <span className="pl-key">To</span>
+                <LetterPin letter="B" size={22} />
+                <span className="pl-val">{p.destination}</span>
+              </button>
+              {p.backTo.destination && <BackButton to={p.backTo.destination} letter="B" onClick={() => p.onBack('destination')} />}
+            </div>
           ) : (
             <div className="pl-row pl-row-static">
               <span className="pl-key">In</span>

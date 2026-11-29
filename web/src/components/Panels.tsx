@@ -3,25 +3,34 @@ import { PRESET_COPY, PRESET_ORDER, PRESETS } from '../lib/presets'
 import { distance, percent } from '../lib/format'
 import type { InspectResponse, PresetName, Profile } from '../lib/types'
 import { CurbMarker, LetterPin, PresetIcon } from './icons'
+import { BackButton } from './Planner'
 
 // ---------- from / to ----------
 
-export function PlacesCard({ origin, destination, onEdit, onSwap }: {
+export function PlacesCard({ origin, destination, onEdit, onSwap, backTo, onBack }: {
   origin: string
   destination: string
   onEdit: (which: 'origin' | 'destination') => void
   onSwap: () => void
+  backTo: { origin: string | null; destination: string | null }
+  onBack: (which: 'origin' | 'destination') => void
 }) {
   return (
     <div className="places brutal">
       <div className="places-rows">
-        <button className="place-row" onClick={() => onEdit('origin')} aria-label={`From ${origin}. Search for a place`}>
-          <LetterPin letter="A" size={20} /><span className="name">{origin}</span>
-        </button>
+        <div className="place-line">
+          <button className="place-row" onClick={() => onEdit('origin')} aria-label={`From ${origin}. Search for a place`}>
+            <LetterPin letter="A" size={20} /><span className="name">{origin}</span>
+          </button>
+          {backTo.origin && <BackButton to={backTo.origin} letter="A" onClick={() => onBack('origin')} />}
+        </div>
         <div className="places-rule" />
-        <button className="place-row" onClick={() => onEdit('destination')} aria-label={`To ${destination}. Search for a place`}>
-          <LetterPin letter="B" size={20} /><span className="name">{destination}</span>
-        </button>
+        <div className="place-line">
+          <button className="place-row" onClick={() => onEdit('destination')} aria-label={`To ${destination}. Search for a place`}>
+            <LetterPin letter="B" size={20} /><span className="name">{destination}</span>
+          </button>
+          {backTo.destination && <BackButton to={backTo.destination} letter="B" onClick={() => onBack('destination')} />}
+        </div>
       </div>
       <button className="swap-btn" onClick={onSwap} aria-label="Swap start and destination" title="Swap">
         <ArrowUpDown size={18} strokeWidth={2.5} />
