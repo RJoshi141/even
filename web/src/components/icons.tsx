@@ -5,47 +5,65 @@ import type { Maneuver, PresetName } from '../lib/types'
 
 interface IconProps { size?: number; className?: string }
 
-const svg = (size: number, children: React.ReactNode, className?: string) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
-    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
-    {children}
-  </svg>
-)
-
-/** Our own glyphs for how people get around, drawn to match the line icons. */
-export function PresetIcon({ preset, size = 22, className }: IconProps & { preset: PresetName }) {
+/**
+ * Our own glyphs for how people get around, drawn to match the line icons. Each one moves the way that
+ * person moves: wheels turn and arms push, a power chair hums along, a walker steps with the cane, a
+ * stroller rolls and bounces. They move on hover, and play twice when picked. See .pi in styles.css.
+ */
+export function PresetIcon({ preset, size = 22, className, active }: IconProps & { preset: PresetName; active?: boolean }) {
+  const cls = `pi pi-${preset} ${className ?? ''}`
+  const svgProps = {
+    width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2,
+    strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true, className: cls,
+    'data-active': active ? 'true' : undefined,
+  }
   switch (preset) {
     case 'manual_wheelchair':
-      return svg(size, <>
-        <circle cx="13" cy="4" r="2" />
-        <path d="M12 7.5v5.5h5l2.5 5.5" />
-        <path d="M12 10h4" />
-        <path d="M8.5 10.6a5.5 5.5 0 1 0 7.2 7.1" />
-      </>, className)
+      return (
+        <svg {...svgProps}>
+          <circle className="pi-head" cx="13" cy="4" r="2" />
+          <path d="M12 7.5v5.5h5l2.5 5.5" />
+          <path className="pi-arm" d="M12 10h4" />
+          <path d="M8.5 10.6a5.5 5.5 0 1 0 7.2 7.1" />
+          <path className="pi-spokes" d="M10.58 15.69V13.3M10.58 15.69l2.07 1.2M10.58 15.69l-2.07 1.2" strokeWidth={1.4} />
+        </svg>
+      )
     case 'power_wheelchair':
-      return svg(size, <>
-        <circle cx="15" cy="4" r="2" />
-        <path d="M14 7.5v5.5h5l2.5 5.5" />
-        <path d="M14 10h4" />
-        <path d="M10.5 10.6a5.5 5.5 0 1 0 7.2 7.1" />
-        <path d="M1.5 9h3M1 12.5h2.5M1.5 16h2" />
-      </>, className)
+      return (
+        <svg {...svgProps}>
+          <circle className="pi-head" cx="15" cy="4" r="2" />
+          <path d="M14 7.5v5.5h5l2.5 5.5" />
+          <path d="M14 10h4" />
+          <path d="M10.5 10.6a5.5 5.5 0 1 0 7.2 7.1" />
+          <path className="pi-spokes" d="M12.58 15.69V13.3M12.58 15.69l2.07 1.2M12.58 15.69l-2.07 1.2" strokeWidth={1.4} />
+          <path className="pi-speed" d="M1.5 9h3M1 12.5h2.5M1.5 16h2" />
+        </svg>
+      )
     case 'walker':
-      return svg(size, <>
-        <circle cx="10" cy="4" r="2" />
-        <path d="M10 7.5 9 13.5" />
-        <path d="m9 13.5-2.5 7M9 13.5l3 7" />
-        <path d="M9.8 9.5 14.5 12" />
-        <path d="M14.5 12 16 21" />
-      </>, className)
+      return (
+        <svg {...svgProps}>
+          <circle className="pi-head" cx="10" cy="4" r="2" />
+          <path className="pi-torso" d="M10 7.5 9 13.5" />
+          <path className="pi-leg-a" d="m9 13.5-2.5 7" />
+          <path className="pi-leg-b" d="M9 13.5l3 7" />
+          <g className="pi-cane">
+            <path d="M9.8 9.5 14.5 12" />
+            <path d="M14.5 12 16 21" />
+          </g>
+        </svg>
+      )
     case 'stroller':
-      return svg(size, <>
-        <path d="M12 3.5a7 7 0 0 1 7 7h-7z" />
-        <path d="M5 10.5h14a5 5 0 0 1-5 5h-4a5 5 0 0 1-5-5z" />
-        <path d="M5 10.5 3.4 6H1.5" />
-        <circle cx="8" cy="19" r="1.6" />
-        <circle cx="16" cy="19" r="1.6" />
-      </>, className)
+      return (
+        <svg {...svgProps}>
+          <g className="pi-body">
+            <path d="M12 3.5a7 7 0 0 1 7 7h-7z" />
+            <path d="M5 10.5h14a5 5 0 0 1-5 5h-4a5 5 0 0 1-5-5z" />
+            <path d="M5 10.5 3.4 6H1.5" />
+          </g>
+          <circle className="pi-wheel" cx="8" cy="19" r="1.7" strokeDasharray="2.4 1" />
+          <circle className="pi-wheel" cx="16" cy="19" r="1.7" strokeDasharray="2.4 1" />
+        </svg>
+      )
   }
 }
 

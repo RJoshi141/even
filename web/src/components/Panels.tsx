@@ -39,9 +39,9 @@ export function ProfileSegmented({ preset, onChange }: { preset: PresetName; onC
     <div className="brutal">
       <div className="profile-seg" role="radiogroup" aria-label="How you get around">
         {PRESET_ORDER.map((name) => (
-          <button key={name} role="radio" aria-checked={name === preset} onClick={() => onChange(name)}
+          <button key={name} className="preset-host" role="radio" aria-checked={name === preset} onClick={() => onChange(name)}
             title={PRESET_COPY[name].label} aria-label={`${PRESET_COPY[name].label}. ${PRESET_COPY[name].limits}`}>
-            <PresetIcon preset={name} size={22} />
+            <PresetIcon preset={name} size={22} active={name === preset} />
             {PRESET_COPY[name].short}
           </button>
         ))}
@@ -65,9 +65,9 @@ export function ProfilePanel({ preset, onChange, onSetUpAgain }: {
       <span className="label">How you get around</span>
       <div role="radiogroup" aria-label="How you get around">
         {PRESET_ORDER.map((name) => (
-          <button key={name} className="option" role="radio" aria-checked={name === preset} onClick={() => onChange(name)}
+          <button key={name} className="option preset-host" role="radio" aria-checked={name === preset} onClick={() => onChange(name)}
             aria-label={`${PRESET_COPY[name].label}. ${PRESET_COPY[name].limits}`}>
-            <span className="ic"><PresetIcon preset={name} size={22} /></span>
+            <span className="ic"><PresetIcon preset={name} size={22} active={name === preset} /></span>
             <span style={{ flex: 1 }}>
               <span className="t" style={{ display: 'block' }}>{PRESET_COPY[name].label}</span>
               <span className="d">{PRESET_COPY[name].blurb}</span>
@@ -135,7 +135,7 @@ export function MapButtons({ legend, slope, onLegend, onSlope, onFit, profile }:
   return (
     <div className="control-stack brutal">
       {profile && (
-        <button className="control" aria-expanded={profile.open} onClick={profile.onToggle}
+        <button className="control preset-host" aria-expanded={profile.open} onClick={profile.onToggle}
           aria-label={`How you get around: ${PRESET_COPY[profile.preset].label}`} title="How you get around">
           <PresetIcon preset={profile.preset} size={22} />
         </button>

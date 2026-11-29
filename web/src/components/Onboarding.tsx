@@ -88,10 +88,10 @@ export function Onboarding({ initial, onFinish }: {
             <div>
               <div className="profiles" role="radiogroup" aria-label="How you get around">
                 {PRESET_ORDER.map((name, i) => (
-                  <button key={name} className="profile-card reveal" style={{ animationDelay: `${0.12 + i * 0.05}s` }}
+                  <button key={name} className="profile-card preset-host reveal" style={{ animationDelay: `${0.12 + i * 0.05}s` }}
                     role="radio" aria-checked={choice === name} onClick={() => setChoice(name)}
                     aria-label={`${PRESET_COPY[name].label}. ${PRESET_COPY[name].limits}`}>
-                    <span className="ic"><PresetIcon preset={name} size={24} /></span>
+                    <span className="ic"><PresetIcon preset={name} size={24} active={choice === name} /></span>
                     <span>
                       <span className="t shout" style={{ display: 'block' }}>{PRESET_COPY[name].label}</span>
                       <span className="d">{PRESET_COPY[name].blurb}</span>
