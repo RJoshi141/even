@@ -15,7 +15,7 @@
 
 Regular map apps send everyone the same way. In San Francisco that can mean a 15% hill, a corner with no curb ramp, or a staircase in the middle of the route. Even plans around how you get around: how steep you can go up, how steep you can go down, and whether you need a ramp at every curb. It then shows you why it picked the route it did.
 
-**Status:** early build. iOS first, covering Downtown, SoMa and the Mission.
+**Status:** early build, on iOS and the web, covering Downtown, SoMa and the Mission.
 
 ## The app
 
@@ -53,6 +53,7 @@ Regular map apps send everyone the same way. In San Francisco that can mean a 15
 3. **Curbs.** DataSF's curb ramp inventory is matched to both ends of every crosswalk by corner and bearing. That took curb coverage from 27% to 77%.
 4. **Routing.** pgRouting runs Dijkstra with a cost built from your profile. Anything over your limits is impassable, and unknown or worn ramps cost extra. If nothing fits the whole way, Even gets you as close as it can and tells you how far is left.
 5. **Directions.** Raw graph edges are merged into readable steps, like "Cross the street, then continue", with the slope and curb details attached.
+6. **On the web, no server.** The graph is exported as one static file and the routing is ported to TypeScript, so the browser plans every route itself. That's fast enough to re-route live while you drag a pin. A parity test checks the port against the API.
 
 ## Repo
 
@@ -62,7 +63,7 @@ Regular map apps send everyone the same way. In San Francisco that can mean a 15
 | `db/` | Postgres 16 with PostGIS and pgRouting, plus the schema. |
 | `api/` | FastAPI service: routes, sidewalk inspection, the slope layer. See [api/README.md](api/README.md). |
 | `ios/` | SwiftUI app with MapKit and Swift Charts. |
-| `web/` | Next.js client, later, on the same API. |
+| `web/` | Web app: React, MapLibre and the routing ported to TypeScript, so it runs as a static site. See [web/README.md](web/README.md). |
 | `docs/` | Case study notes, research and README images. |
 
 ## Run it locally
@@ -85,6 +86,13 @@ DATABASE_URL=postgresql://even:even@localhost:5432/even uv run uvicorn main:app 
 ```
 
 Then open `ios/Even/Even.xcodeproj` and press ⌘R. The simulator talks to the API on localhost.
+
+For the web app, export the graph once and start Vite:
+
+```bash
+cd pipeline && uv run export_web.py
+cd ../web && npm install && npm run dev
+```
 
 ## Data sources
 

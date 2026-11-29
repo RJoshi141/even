@@ -11,6 +11,7 @@ uv run elevation.py     # sample USGS elevation, compute slope per segment
 uv run fetch_curb_ramps.py  # download DataSF curb ramp inventory
 uv run match_curbs.py   # curb status at both ends of every crosswalk
 uv run build_graph.py   # routable graph (nodes + edges), connectivity check, demo routes
+uv run export_web.py    # pack the graph into web/public/data/ for the web app
 ```
 
 Raw downloads go in `pipeline/data/`, which is gitignored.
@@ -21,6 +22,7 @@ Raw downloads go in `pipeline/data/`, which is gitignored.
 2. **Curb ramps** (done): DataSF curb ramp inventory matched to both ends of every OSM crosswalk. DataSF wins when it has a definite answer, OSM kerb tags fill the gaps.
 3. **Elevation** (done): USGS 10 m DEM sampled at segment ends, paths cut into 15 m+ runs, signed grade per run.
 4. **Graph** (done): ways split at every junction, cut into 15 m+ runs with slope, crossings carry curb status. `nodes` + `edges` tables for pgRouting.
+5. **Web export** (done): the same graph as one columnar JSON file, integer-packed, so the web app can route in the browser. Re-run it whenever the graph is rebuilt.
 
 ## Later
 
