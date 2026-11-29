@@ -116,7 +116,13 @@ export function edgeCoords(g: Graph, e: number, reverse = false): Coord[] {
 }
 
 export async function loadGraph(url: string, signal?: AbortSignal): Promise<Graph> {
+  const missing = 'The sidewalk map data is missing. Run pipeline/export_web.py, then reload.'
   const res = await fetch(url, { signal })
-  if (!res.ok) throw new Error(`Map data missing (${res.status}). Run pipeline/export_web.py first.`)
-  return decodeGraph(await res.json())
+  // dev servers answer a missing file with the app's own HTML page, not a 404
+  if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) throw new Error(missing)
+  try {
+    return decodeGraph(await res.json())
+  } catch {
+    throw new Error(missing)
+  }
 }
