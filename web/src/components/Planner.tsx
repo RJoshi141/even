@@ -280,20 +280,15 @@ export function ReachAnswer(p: PlannerProps & Part) {
     <>
       {part !== 'details' && <section className="sign" aria-label={`In ${p.minutes} minutes you can reach ${pct}% of paths and ${reached.length} stations`}>
         <div className="sign-rule" aria-hidden="true" />
-        <div className="sign-head">
-          <span className="sign-arrow" aria-hidden="true"><CircleDot size={24} strokeWidth={3} /></span>
-          <div className="sign-dest">
-            <span className="sign-small">From</span>
-            <strong>{p.origin}</strong>
+        <div className="sign-time reach-time">
+          <div className="reach-time-text">
+            <strong key={`${p.minutes}|${p.preset}`} className="num">{p.minutes} min</strong>
+            <span className="num">max {p.verb} · up to {r ? distance(r.radius_m) : '–'}</span>
           </div>
           <Tip side="end" className={`sign-status ${pct >= 75 ? 'ok' : pct >= 45 ? 'mid' : 'bad'}`}
             text={`Of all the sidewalks and crosswalks inside the ring, ${pct}% are ones you can get to in ${p.minutes} minutes within your limits. The ring is how far you'd get on flat, open ground. The rest is cut off by hills, steps or missing ramps, or the detour around them takes too long.`}>
             <i aria-hidden="true" className="num">{pct}</i>% in reach
           </Tip>
-        </div>
-        <div className="sign-time">
-          <strong key={`${p.minutes}|${p.preset}`} className="num">{p.minutes} min</strong>
-          <span className="num">max {p.verb} · up to {r ? distance(r.radius_m) : '–'}</span>
         </div>
         <input className="range sign-range" type="range" min={REACH_MIN} max={REACH_MAX} step={1} value={p.minutes}
           onChange={(e) => p.onMinutes(Number(e.target.value))} aria-label="Minutes of travel"

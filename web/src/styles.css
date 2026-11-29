@@ -1260,3 +1260,105 @@ button.pl-row:hover { box-shadow: none; }
 .m-grip { position: absolute; left: 50%; top: 7px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--hairline); }
 .m-sheet-body { overflow-y: auto; padding: 16px 16px max(24px, env(safe-area-inset-bottom)); display: grid; gap: 22px; }
 .m-sheet-body .pl-hint { display: none; }
+
+/* ---------- the plan, all in ink ----------
+   The side panel (and the phone's details sheet) is a black plate. The cards on it are a shade
+   lighter with a dark rule for an edge, so they still read as cards; hard paper-style shadows go,
+   because black on black can't cast one. Blue stays the color of what you can act on. */
+
+.side, .m-sheet {
+  --paper: #0c0b0a;          /* the plate */
+  --paper-deep: #16140f;
+  --ink: #34302b;            /* rules and edges: a dark line, not a black outline */
+  --hairline: rgb(255 255 255 / 0.09);
+  --muted: #a39e94;
+  --brand-soft: #1a2340;     /* hover and selected rows */
+  --shadow: none; --shadow-sm: none; --shadow-lg: none;
+  color: #f2efe8;
+  background-color: #0c0b0a;
+}
+.side .pl, .m-sheet .pl, .m-sheet-body { --dark: #1a1815; --dark-2: #25221e; --dark-line: rgb(255 255 255 / 0.1); --dark-mute: #a39e94; }
+.side { border-right: 2px solid #000; }
+
+/* the grid, printed faintly in white */
+.side.grid-paper, .side .grid-paper {
+  background-color: #0c0b0a;
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.035) 0.6px, transparent 0.6px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.035) 0.6px, transparent 0.6px);
+}
+
+/* header and footer */
+.side .area-chip { color: var(--muted); }
+.side .area-chip svg, .side .search-title span { color: #7c9dff; }
+.side .side-foot { border-top-color: rgb(255 255 255 / 0.09); }
+.side .side-foot a:hover, .side .link-btn:hover { color: #fff; }
+
+/* buttons: dark keys with a light edge on hover */
+.side .btn { background: #1a1815; border-color: #3a3631; color: #f2efe8; }
+.side .btn:hover { background: #25221e; border-color: #5a554d; }
+.side .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+.side .btn.primary:hover { background: var(--brand-press); }
+.side .btn:active { transform: translate(1px, 1px); }
+
+/* trip card and tabs: a step up from the plate, joined by a thin edge */
+.side .pl-tabs button { background: #121110; color: #7f7a71; border-color: #2a2723; }
+.side .pl-tabs button:hover { color: #fff; }
+.side .pl-tabs button[aria-selected='true'] { background: var(--dark); color: #fff; border-color: #34302b; }
+.side .pl-card, .side .sign, .side .pl-chart, .side .pl-tag { border-color: #34302b; }
+.side .sign { background: var(--dark); }
+.side .pl-swap { border-color: var(--dark); }
+.side .pl-line .back-btn:hover, .side .pl-line .back-btn:focus-visible { color: #111; }
+.side .pl-row.open { background: var(--brand-soft); }
+
+/* A and B keep their print colors */
+.side .pin, .m-sheet .pin { color: #111; border-color: #111; }
+.side .pin.b, .m-sheet .pin.b { color: #fff; }
+
+/* step by step: a light line through the stops */
+.side .tl-rail::before, .m-sheet .tl-rail::before { background: rgb(255 255 255 / 0.22); }
+.side .tl-node, .m-sheet .tl-node { background: #1a1815; border-color: rgb(255 255 255 / 0.3); color: #fff; }
+.side .tl-step:hover, .side .tl-step:focus-visible, .side .tl-step.active { background: var(--brand-soft); }
+
+/* stations */
+.side .station-list, .m-sheet .station-list { border-top-color: rgb(255 255 255 / 0.14); }
+.side .station-go, .m-sheet .station-go { color: #7c9dff; }
+.side .station-row:hover .station-go, .m-sheet .station-row:hover .station-go { color: #fff; }
+.side .station-disc, .m-sheet .station-disc { background: #fff; border-color: #1a1815; box-shadow: 0 0 0 1.5px #fff; }
+
+/* explainers: a raised dark card with a light edge */
+.side .tip-box, .m-sheet .tip-box { background: #25221e; color: #f2efe8; border-color: #4a453e; box-shadow: 0 10px 24px rgb(0 0 0 / 0.45); }
+.side .tip-box::before, .m-sheet .tip-box::before { background: #25221e; border-color: #4a453e; }
+.side .sign-bullet .tip-box, .side .sign-status .tip-box { color: #f2efe8; }
+
+/* place search, inside the panel */
+.side .search-field { background: #1a1815; border-color: #3a3631; }
+.side .search-field:focus-within { border-color: #7c9dff; }
+.side .search-field input { color: #fff; }
+.side .search-field input::placeholder { color: #7f7a71; }
+.side .result:hover, .side .result.active { background: var(--brand-soft); border-color: #3a3631; }
+.side .result .ic { background: #1a1815; border-color: #3a3631; color: #7c9dff; }
+.side .place-line .back-btn { border-color: #5a554d; }
+.side .place-line .back-btn:hover { background: #fff; color: #111; }
+
+/* the tab that hides the plan is part of it */
+.edge-tab { background: #0c0b0a; color: #fff; border-color: #000; box-shadow: 3px 3px 0 rgb(0 0 0 / 0.35); }
+.edge-tab:hover { background: #1a1815; }
+
+/* phone details sheet */
+.m-sheet { border-top-color: #000; }
+.m-sheet-head { border-bottom-color: rgb(255 255 255 / 0.09); }
+.m-grip { background: rgb(255 255 255 / 0.25); }
+.side .pl-stepper .btn.icon { border-color: var(--brand); }
+.side .sign-range::-webkit-slider-runnable-track { border-color: #3a3631; background: linear-gradient(to right, #7c9dff var(--fill), #25221e var(--fill)); }
+.side .sign-range::-moz-range-track { border-color: #3a3631; background: #25221e; }
+.side .sign-range::-webkit-slider-thumb { box-shadow: 0 0 0 2px #0c0b0a; }
+.side .pl-tag.key i.key-drag { display: inline-grid; place-items: center; font-weight: 800; }
+
+/* reach: the time leads, with how much is in reach beside it */
+.sign-time.reach-time, .app.mobile .m-bottom .sign-time.reach-time {
+  flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 12px;
+  margin-top: 0; padding-top: 0; border-top: 0;
+}
+.reach-time-text { display: grid; gap: 8px; min-width: 0; }
+.reach-time-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -103,7 +103,6 @@ struct WayfindingSign: View {
         let pct = r?.percent ?? 0
         let tone: Tone = pct >= 75 ? .ok : pct >= 45 ? .mid : .bad
         HStack(alignment: .center, spacing: 12) {
-            arrowTile { Image(systemName: "circle.dotted.circle") }
             VStack(alignment: .leading, spacing: 0) {
                 Text("\(plan.minutes) min")
                     .font(.evenFixed(32, .bold)).tracking(-1).foregroundStyle(.white)
