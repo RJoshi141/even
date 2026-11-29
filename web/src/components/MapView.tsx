@@ -6,22 +6,21 @@ import { useEffect, useRef, useState } from 'react'
 import type { Feature, FeatureCollection, Geometry } from 'geojson'
 import type { Graph } from '../lib/graph'
 import { COVERAGE } from '../lib/places'
+import { addRisoPatterns, RISO, risoStyle } from '../lib/riso'
 import { networkGeoJSON } from '../lib/routing'
 import type { Coord, InspectResponse, Point, Profile, Route } from '../lib/types'
 
 // bundlers don't follow MapLibre's own worker lookup, so point it at the copied file
 maplibregl.setWorkerUrl(new URL(workerUrl, location.href).href)
 
-const BASEMAP = 'https://tiles.openfreemap.org/styles/positron'
 // if the basemap can't load, the routes still draw on paper
 const FALLBACK: StyleSpecification = {
   version: 8, sources: {},
-  layers: [{ id: 'paper', type: 'background', paint: { 'background-color': '#f1eee7' } }],
+  layers: [{ id: 'ground', type: 'background', paint: { 'background-color': RISO.orange } }],
 }
 
 const C = {
-  ink: '#111111', easy: '#15803d', moderate: '#d98e04', over: '#1a1a1a', sun: '#f5a524', steps: '#6b7280',
-  brand: '#1d4ed8',
+  ink: RISO.ink, paper: RISO.paper, easy: '#15803d', moderate: '#d98e04', over: '#1a1a1a',
 }
 
 const empty = (): FeatureCollection => ({ type: 'FeatureCollection', features: [] })
@@ -76,7 +75,7 @@ export function MapView(props: {
     const [w, s, e, n] = COVERAGE.bbox
     const m = new maplibregl.Map({
       container: box.current!,
-      style: BASEMAP,
+      style: risoStyle(),
       bounds: [[w, s], [e, n]],
       maxBounds: [[w - 0.06, s - 0.05], [e + 0.06, n + 0.05]],
       attributionControl: { compact: true },
@@ -84,6 +83,7 @@ export function MapView(props: {
       pitchWithRotate: false,
     })
     m.touchZoomRotate.disableRotation()
+    addRisoPatterns(m)
     map.current = m
     let loaded = false
 
@@ -97,55 +97,68 @@ export function MapView(props: {
     m.on('load', () => { if (!loaded) { loaded = true; setup() } })
 
     function setup() {
-      // warm the basemap toward paper, and quiet it so the sidewalks carry the color
-      for (const layer of m.getStyle().layers ?? []) {
-        if (layer.type === 'background') m.setPaintProperty(layer.id, 'background-color', '#f4f1ea')
-        if (layer.type === 'symbol' && /poi/i.test(layer.id)) m.setLayoutProperty(layer.id, 'visibility', 'none')
-      }
       for (const id of ['network', 'route', 'gap', 'inspect']) m.addSource(id, { type: 'geojson', data: empty() })
 
       const width = (base: number): maplibregl.ExpressionSpecification =>
         ['interpolate', ['exponential', 1.6], ['zoom'], 13, base * 0.45, 16, base, 19, base * 2.4]
 
-      m.addLayer({
+      // our layers go under the map labels, so street names stay readable
+      const below = m.getLayer('street-names') ? 'street-names' : undefined
+      const add = (layer: maplibregl.AddLayerObject) => m.addLayer(layer, below)
+
+      add({
+        id: 'network-paper', type: 'line', source: 'network',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': C.paper, 'line-width': width(6) },
+      })
+      add({
         id: 'network', type: 'line', source: 'network', filter: ['!=', ['get', 'cls'], 'steps'],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': ['match', ['get', 'cls'], 'easy', C.easy, 'moderate', C.moderate, C.over],
-          'line-width': width(3), 'line-opacity': 0.72,
+          'line-width': width(3),
         },
       })
-      m.addLayer({
+      add({
         id: 'network-steps', type: 'line', source: 'network', filter: ['==', ['get', 'cls'], 'steps'],
-        paint: { 'line-color': C.steps, 'line-width': width(3), 'line-dasharray': [0.7, 1] },
+        paint: { 'line-color': C.ink, 'line-width': width(3), 'line-dasharray': [0.7, 1] },
       })
-      m.addLayer({
+      add({
+        id: 'gap-paper', type: 'line', source: 'gap', layout: { 'line-cap': 'round' },
+        paint: { 'line-color': C.paper, 'line-width': 7 },
+      })
+      add({
         id: 'gap', type: 'line', source: 'gap', layout: { 'line-cap': 'round' },
-        paint: { 'line-color': C.sun, 'line-width': 3.5, 'line-dasharray': [0.3, 2.2] },
+        paint: { 'line-color': C.ink, 'line-width': 3, 'line-dasharray': [0.3, 2] },
       })
-      // ink casing first, then the colors, then white dashes over anything above the limits:
-      // readable without relying on color
-      m.addLayer({
+      // the route is printed on a strip of paper laid over the orange map, so its slope colors
+      // read like they do in the app. Then an ink casing, the colors, and white dashes over
+      // anything above the limits: readable without relying on color
+      add({
+        id: 'route-paper', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': C.paper, 'line-width': width(30) },
+      })
+      add({
         id: 'route-casing', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': C.ink, 'line-width': width(13) },
       })
-      m.addLayer({
+      add({
         id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': ['match', ['get', 'slope'], 'easy', C.easy, 'moderate', C.moderate, C.over],
           'line-width': width(8),
         },
       })
-      m.addLayer({
+      add({
         id: 'route-over', type: 'line', source: 'route', filter: ['==', ['get', 'slope'], 'over'],
         layout: { 'line-cap': 'round' },
         paint: { 'line-color': '#ffffff', 'line-width': width(2.5), 'line-dasharray': [1, 2.5] },
       })
-      m.addLayer({
+      add({
         id: 'inspect-casing', type: 'line', source: 'inspect', layout: { 'line-cap': 'round' },
         paint: { 'line-color': C.ink, 'line-width': 10 },
       })
-      m.addLayer({
+      add({
         id: 'inspect', type: 'line', source: 'inspect', layout: { 'line-cap': 'round' },
         paint: { 'line-color': '#ffffff', 'line-width': 4 },
       })
@@ -269,5 +282,13 @@ export function MapView(props: {
     if (props.flyTo) map.current?.easeTo({ center: props.flyTo.coord, zoom: Math.max(map.current.getZoom(), 17), duration: 600, padding: props.padding })
   }, [props.flyTo])
 
-  return <div ref={box} className="map" aria-label="Map. Click a sidewalk to inspect it." role="application" />
+  return (
+    <>
+      <div ref={box} className="map" aria-label="Map. Click a sidewalk to inspect it." role="application" />
+      <div className="map-grain" aria-hidden="true" />
+      <div className="north" aria-hidden="true" title="North is up">
+        <svg width="34" height="40" viewBox="0 0 34 40"><path d="M17 1 31 22a15 15 0 1 1-28 0Z" fill={RISO.ink} /><text x="17" y="30" textAnchor="middle" fill={RISO.paper} fontSize="13" fontWeight="800" fontFamily="var(--font)">N</text></svg>
+      </div>
+    </>
+  )
 }

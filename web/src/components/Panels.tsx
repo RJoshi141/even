@@ -105,7 +105,7 @@ export function Legend({ profile }: { profile: Profile }) {
       <span className="label">Map</span>
       {row(<LetterPin letter="A" size={20} />, 'Start', 'Drag it to move')}
       {row(<LetterPin letter="B" size={20} />, 'Destination', 'Drag it to move')}
-      {row(<span style={{ width: 22, height: 4, borderRadius: 2, background: 'var(--sun)' }} />, 'Gap', "Distance your limits can't cover")}
+      {row(<span style={{ width: 24, height: 8, borderRadius: 4, background: 'radial-gradient(circle, var(--ink) 1.4px, transparent 1.6px) 0 50% / 6px 6px repeat-x, var(--riso-paper)', border: '1px solid var(--hairline)' }} />, 'Gap', "Distance your limits can't cover")}
     </div>
   )
 }

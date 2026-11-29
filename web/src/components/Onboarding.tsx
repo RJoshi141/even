@@ -149,12 +149,19 @@ export function Onboarding({ initial, onFinish }: {
   )
 }
 
+/** A few blocks printed like the map: orange ground, paper streets, a halftone park. */
 function StreetGrid() {
   return (
     <svg aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} preserveAspectRatio="none" viewBox="0 0 100 100">
-      <rect width="100" height="100" fill="var(--paper-deep)" />
-      {[20, 40, 60, 80].map((x) => <line key={`x${x}`} x1={x} x2={x} y1={0} y2={100} stroke="var(--paper)" strokeWidth={3.2} />)}
-      {[25, 50, 75].map((y) => <line key={`y${y}`} x1={0} x2={100} y1={y} y2={y} stroke="var(--paper)" strokeWidth={4} />)}
+      <defs>
+        <pattern id="art-dots" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <circle cx="1.1" cy="1.1" r="0.45" fill="var(--riso-paper)" />
+        </pattern>
+      </defs>
+      <rect width="100" height="100" fill="var(--riso)" />
+      <rect x="61" y="52" width="18" height="22" fill="url(#art-dots)" />
+      {[20, 40, 60, 80].map((x) => <line key={`x${x}`} x1={x} x2={x} y1={0} y2={100} stroke="var(--riso-paper)" strokeWidth={2.4} />)}
+      {[25, 50, 75].map((y) => <line key={`y${y}`} x1={0} x2={100} y1={y} y2={y} stroke="var(--riso-paper)" strokeWidth={3} />)}
     </svg>
   )
 }
@@ -166,9 +173,10 @@ function RouteArt() {
       <div className="art-card brutal" style={{ position: 'relative' }}>
         <StreetGrid />
         <svg viewBox="0 0 400 300" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>
-          <ellipse cx="200" cy="140" rx="86" ry="74" fill="rgb(217 142 4 / 0.22)" />
-          <path d="M184 150l16-26 16 26M196 150l12-18 10 18" fill="none" stroke="var(--moderate)" strokeWidth={4} strokeLinejoin="round" />
-          <line className="art-shortcut" x1="64" y1="228" x2="336" y2="72" stroke="rgb(17 17 17 / 0.55)" strokeWidth={4} strokeLinecap="round" strokeDasharray="2 10" vectorEffect="non-scaling-stroke" />
+          <ellipse cx="200" cy="140" rx="86" ry="74" fill="none" stroke="var(--riso-ink)" strokeWidth={2} strokeDasharray="1 5" strokeLinecap="round" vectorEffect="non-scaling-stroke" /><ellipse cx="200" cy="140" rx="56" ry="46" fill="none" stroke="var(--riso-ink)" strokeWidth={2} strokeDasharray="1 5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          <path d="M184 150l16-26 16 26M196 150l12-18 10 18" fill="none" stroke="var(--riso-ink)" strokeWidth={4} strokeLinejoin="round" />
+          <line className="art-shortcut" x1="64" y1="228" x2="336" y2="72" stroke="var(--riso-ink)" strokeWidth={4} strokeLinecap="round" strokeDasharray="2 10" vectorEffect="non-scaling-stroke" />
+          <path className="art-route" d="M64 228H336V72" fill="none" stroke="var(--riso-paper)" strokeWidth={26} strokeLinecap="round" strokeLinejoin="round" pathLength={1} vectorEffect="non-scaling-stroke" />
           <path className="art-route" d="M64 228H336V72" fill="none" stroke="var(--ink)" strokeWidth={13} strokeLinecap="round" strokeLinejoin="round" pathLength={1} vectorEffect="non-scaling-stroke" />
           <path className="art-route" d="M64 228H336V72" fill="none" stroke="var(--easy)" strokeWidth={8} strokeLinecap="round" strokeLinejoin="round" pathLength={1} vectorEffect="non-scaling-stroke" />
         </svg>
