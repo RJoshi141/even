@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		1855D5DB30BC06280029A8E6 /* MapLibre in Frameworks */ = {isa = PBXBuildFile; productRef = 1855D5DA30BC06280029A8E6 /* MapLibre */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		182F0D34307DAB270008FF00 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -52,6 +56,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1855D5DB30BC06280029A8E6 /* MapLibre in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -112,6 +117,7 @@
 			);
 			name = Even;
 			packageProductDependencies = (
+				1855D5DA30BC06280029A8E6 /* MapLibre */,
 			);
 			productName = Even;
 			productReference = 182F0D24307DAB260008FF00 /* Even.app */;
@@ -195,6 +201,9 @@
 			);
 			mainGroup = 182F0D1B307DAB260008FF00;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				1855D5D930BC06280029A8E6 /* XCRemoteSwiftPackageReference "maplibre-gl-native-distribution" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 182F0D25307DAB260008FF00 /* Products */;
 			projectDirPath = "";
@@ -580,6 +589,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		1855D5D930BC06280029A8E6 /* XCRemoteSwiftPackageReference "maplibre-gl-native-distribution" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/maplibre/maplibre-gl-native-distribution";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 7.1.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		1855D5DA30BC06280029A8E6 /* MapLibre */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 1855D5D930BC06280029A8E6 /* XCRemoteSwiftPackageReference "maplibre-gl-native-distribution" */;
+			productName = MapLibre;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 182F0D1C307DAB260008FF00 /* Project object */;
 }
