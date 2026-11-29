@@ -1103,3 +1103,34 @@ button.pl-row:hover { background: var(--dark-2); }
 .pl-tag.key i.key-drag { background: #fff; color: var(--riso-ink); box-shadow: 0 0 0 1.5px var(--dark), 0 0 0 3px #fff; }
 /* light buttons sitting on a dark card keep their ink */
 .pl-swap, .pl-stepper .btn.icon { color: var(--ink); }
+
+/* ---------- blue in the plan: it marks what you can act on, and what's yours ---------- */
+
+.pl { --blue: var(--brand); --blue-lit: #7c9dff; /* reads on black */ }
+
+/* the sign's top rule becomes a line-color band, like a subway sign's colored stripe */
+.sign-rule { height: 6px; background: var(--blue); box-shadow: 0 -3px 0 #fff inset; }
+
+/* the selected tab's icon, and the open picker row */
+.pl-tabs button[aria-selected='true'] svg { color: var(--blue-lit); }
+.pl-row.open { background: #1b2340; }
+.pl-row.open .pl-chev, button.pl-row:hover .pl-chev { color: var(--blue-lit); }
+button.pl-row:hover { box-shadow: inset 4px 0 0 var(--blue); }
+
+/* actions on the trip card are blue buttons */
+.pl-swap, .pl-stepper .btn.icon { background: var(--blue); color: #fff; border-color: #fff; }
+.pl-swap:hover, .pl-stepper .btn.icon:hover { background: var(--brand-press); }
+
+/* the reach slider fills blue */
+.sign-range::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--blue-lit) var(--fill), #3a3631 var(--fill)); }
+.sign-range::-moz-range-progress { background: var(--blue-lit); }
+
+/* section heads get the wordmark's blue square */
+.pl-head h3 { display: flex; align-items: center; gap: 9px; }
+.pl-head h3::before { content: ''; width: 9px; height: 9px; background: var(--blue); flex: none; }
+
+/* "Route" on each station is a blue link */
+.station-go { color: var(--blue); }
+.station-row:hover .station-go, .station-row:focus-visible .station-go { color: var(--brand-press); }
+.station-row:hover { background: var(--brand-soft); }
+.sign-arrow { background: var(--blue); color: #fff; box-shadow: inset 0 0 0 2px #fff; }
