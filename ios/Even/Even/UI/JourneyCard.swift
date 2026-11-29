@@ -14,7 +14,7 @@ struct JourneyCard: View {
             header
             if expanded {
                 VStack(spacing: 0) {
-                    divider
+                    divider.padding(.top, 8)
                     VStack(spacing: 0) {
                         row(.origin)
                         divider
@@ -150,9 +150,9 @@ struct JourneyCard: View {
                 .accessibilityLabel("Move \(which == .origin ? "A" : "B") back to \(back)")
                 .transition(.scale.combined(with: .opacity))
             }
-            if plan.mode == .route { Color.clear.frame(width: 34) }   // room for the swap button
+            if plan.mode == .route { Spacer().frame(width: 34, height: 1) }   // room for the swap button
         }
-        .frame(minHeight: 48)
+        .frame(height: 46)
     }
 
     private var minutesRow: some View {
@@ -170,7 +170,7 @@ struct JourneyCard: View {
             Spacer()
         }
         .buttonStyle(StepperButton())
-        .frame(minHeight: 48)
+        .frame(height: 46)
         .animation(.snappy, value: plan.minutes)
     }
 
@@ -189,7 +189,7 @@ struct JourneyCard: View {
                 Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold))
                     .foregroundStyle(Color.darkMute).rotationEffect(.degrees(picking ? 180 : 0))
             }
-            .frame(minHeight: 52).contentShape(Rectangle())
+            .frame(height: 50).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("As \(plan.preset.label). Change how you get around")

@@ -273,49 +273,53 @@ private struct MapMarks: View {
     }
 }
 
-/// A station inside the reach ring: paper when out of reach, stamped black the moment you can get there.
+/// A station inside the reach ring: a small paper token when out of reach,
+/// stamped in ink (with a little pop) the moment you can get there.
 private struct StationDot: View {
     let station: ReachStation
     let lit: Bool
     let showName: Bool
+    @State private var pop = false
     @State private var halo = false
 
     var body: some View {
+        let on = station.reached || lit
         ZStack {
             if lit {
-                Circle().stroke(Color.brand, lineWidth: 3)
-                    .frame(width: 38, height: 38)
-                    .scaleEffect(halo ? 1.5 : 0.6)
+                Circle().stroke(Color.brand, lineWidth: 2.5)
+                    .frame(width: 26, height: 26)
+                    .scaleEffect(halo ? 1.7 : 0.7)
                     .opacity(halo ? 0 : 1)
                     .onAppear { withAnimation(.easeOut(duration: 1.2).repeatForever(autoreverses: false)) { halo = true } }
                     .onDisappear { halo = false }
             }
-            Circle()
-                .fill(lit ? Color.brand : station.reached ? Color.risoInk : Color.risoPaper)
-                .frame(width: 18, height: 18)
-                .overlay(Circle().stroke(station.reached || lit ? Color.risoPaper : Color.risoInk, lineWidth: 2.5))
-                .background(Circle().stroke(Color.risoInk, lineWidth: station.reached || lit ? 5 : 0))
-                .scaleEffect(lit ? 1.35 : 1)
-                .keyframeAnimator(initialValue: 1.0, trigger: station.reached) { v, s in v.scaleEffect(s) } keyframes: { _ in
-                    KeyframeTrack {
-                        LinearKeyframe(2.2, duration: 0.01)
-                        SpringKeyframe(1.0, duration: 0.25)
-                    }
-                }
+            Image(systemName: "tram.fill")
+                .font(.system(size: on ? 8 : 7, weight: .bold))
+                .foregroundStyle(on ? Color.risoPaper : Color.risoInk)
+                .frame(width: on ? 18 : 15, height: on ? 18 : 15)
+                .background(lit ? Color.brand : on ? Color.risoInk : Color.risoPaper, in: Circle())
+                .overlay(Circle().stroke(on ? Color.risoPaper : Color.risoInk, lineWidth: on ? 1.5 : 1.5))
+                .background(Circle().fill(Color.risoInk).padding(on ? -1.5 : 0))
+                .scaleEffect(pop ? 1.6 : 1)
             if showName {
                 Text("\(station.station.name.uppercased())\(station.minutes.map { " · \($0) MIN" } ?? "")")
-                    .font(.system(size: 11, weight: .heavy))
+                    .font(.system(size: 10, weight: .heavy))
                     .foregroundStyle(Color.risoInk)
-                    .padding(.horizontal, 4)
-                    .background(Color.risoPaper.opacity(0.92))
+                    .padding(.horizontal, 4).padding(.vertical, 1)
+                    .background(Color.risoPaper.opacity(0.94))
                     .fixedSize()
-                    .offset(x: 18)
+                    .offset(x: 14)
                     .frame(width: 0, alignment: .leading)
-                    .offset(x: 0)
             }
         }
         .allowsHitTesting(false)
         .animation(.snappy(duration: 0.2), value: lit)
+        .animation(.snappy(duration: 0.2), value: station.reached)
+        .onChange(of: station.reached) { _, now in
+            guard now else { return }
+            pop = true
+            withAnimation(.spring(duration: 0.3, bounce: 0.5).delay(0.05)) { pop = false }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(station.reached ? "\(station.station.name), \(station.minutes ?? 0) minutes away" : "\(station.station.name), out of reach")
     }
