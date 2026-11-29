@@ -115,6 +115,11 @@ def main():
     path.write_text(json.dumps(out, separators=(",", ":")))
     mb = path.stat().st_size / 1e6
     print(f"Wrote {path.relative_to(ROOT)}: {len(node_rows)} nodes, {len(edge_rows)} edges, {mb:.1f} MB")
+    # the iOS app bundles the same graph and routes on the phone
+    ios = ROOT / "ios" / "Even" / "Even" / "Data"
+    if ios.is_dir():
+        (ios / path.name).write_bytes(path.read_bytes())
+        print(f"Copied to {(ios / path.name).relative_to(ROOT)}")
 
 
 if __name__ == "__main__":
