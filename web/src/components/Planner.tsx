@@ -281,7 +281,7 @@ export function ReachAnswer(p: PlannerProps & Part) {
       {part !== 'details' && <section className="sign" aria-label={`In ${p.minutes} minutes you can reach ${pct}% of paths and ${reached.length} stations`}>
         <div className="sign-rule" aria-hidden="true" />
         <div className="sign-head">
-          <span className="sign-arrow" aria-hidden="true"><CircleDot size={24} strokeWidth={3} /></span>
+          <span className="sign-arrow plain" aria-hidden="true"><CircleDot size={34} strokeWidth={2.5} /></span>
           <div className="sign-dest">
             <span className="sign-small">From</span>
             <strong>{p.origin}</strong>

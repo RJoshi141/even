@@ -1354,3 +1354,6 @@ button.pl-row:hover { box-shadow: none; }
 .side .sign-range::-moz-range-track { border-color: #3a3631; background: #25221e; }
 .side .sign-range::-webkit-slider-thumb { box-shadow: 0 0 0 2px #0c0b0a; }
 .side .pl-tag.key i.key-drag { display: inline-grid; place-items: center; font-weight: 800; }
+
+/* reach: the sign's mark is just the ring, no tile */
+.sign-arrow.plain { background: none; box-shadow: none; color: #7c9dff; width: 42px; }
