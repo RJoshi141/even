@@ -1,12 +1,12 @@
 // The desktop plan, read top to bottom like a sentence and a ticket:
 //   FROM · TO · AS        what you're asking
-//   the ticket            the answer, with a stamp
+//   the sign              the answer, like a station's wayfinding sign
 //   the hills, why, steps the details, all in one scroll (no hidden tabs)
 
-import { ArrowUpDown, ChevronDown, ChevronRight, CircleDot, Minus, Plus, Route as RouteIcon } from 'lucide-react'
+import { ArrowUp, ArrowUpDown, ChevronDown, ChevronRight, CircleDot, Minus, Plus, Route as RouteIcon } from 'lucide-react'
 import { useState } from 'react'
 import { avoided, verdict, watchFor } from '../lib/copy'
-import { distance, duration, percent } from '../lib/format'
+import { distance, duration } from '../lib/format'
 import { PRESET_COPY, PRESET_ORDER, PRESETS } from '../lib/presets'
 import type { Reach } from '../lib/routing'
 import type { Coord, PresetName, RouteResponse } from '../lib/types'
@@ -129,11 +129,28 @@ function Journey(p: PlannerProps) {
   )
 }
 
-// ---------- the answer for a route: a ticket with a stamp ----------
+// ---------- the answer for a route: a wayfinding sign, like the ones in a station ----------
 
-function Stamp({ text, bad, id }: { text: string; bad?: boolean; id: string }) {
-  // keyed by the answer, so it thumps down again whenever the answer changes
-  return <span key={id} className={`pl-stamp ${bad ? 'bad' : ''}`} aria-hidden="true">{text}</span>
+type Tone = 'ok' | 'mid' | 'bad'
+const slopeTone = (v: number, limit: number): Tone => (v > limit ? 'bad' : v < 3 ? 'ok' : 'mid')
+
+/** A round line bullet, the way transit signs mark a line. */
+function Bullet({ tone, value, label }: { tone: Tone | 'info' | 'ink'; value: string; label: React.ReactNode }) {
+  return (
+    <div className="sign-bullet">
+      <b className={tone}>{value}</b>
+      <span>{label}</span>
+    </div>
+  )
+}
+
+/** Compass heading from the start of the route to its end, so the sign's arrow points the way. */
+function heading(route: { segments: { coordinates: [number, number][] }[] }) {
+  const first = route.segments[0]?.coordinates[0]
+  const last = route.segments.at(-1)?.coordinates.at(-1)
+  if (!first || !last) return 0
+  const lat = ((first[1] + last[1]) / 2) * (Math.PI / 180)
+  return (Math.atan2((last[0] - first[0]) * Math.cos(lat), last[1] - first[1]) * 180) / Math.PI
 }
 
 function RouteAnswer(p: PlannerProps & { response: RouteResponse }) {
@@ -141,30 +158,33 @@ function RouteAnswer(p: PlannerProps & { response: RouteResponse }) {
   const s = route.summary, lim = p.response.profile
   const items = watchFor(route)
   const why = avoided(p.response)
-  const stampText = !route.reaches_destination ? 'Gets close' : route.fits_profile ? 'Fits you' : verdict(route)
-  const id = `${s.distance_m}|${s.duration_s}|${p.preset}`
+  const status: { tone: Tone; mark: string; text: string } = !route.reaches_destination
+    ? { tone: 'mid', mark: '!', text: 'Gets close' }
+    : route.fits_profile ? { tone: 'ok', mark: '✓', text: 'Fits you' } : { tone: 'bad', mark: '!', text: 'Over limits' }
+  const steps = route.steps.filter((x) => x.maneuver !== 'arrive').length
   return (
     <>
-      <section className="pl-ticket" aria-label={`${duration(s.duration_s)}, ${distance(s.distance_m)}. ${verdict(route)}`}>
-        <div className="pl-ticket-top">
-          <div>
-            <span className="pl-ticket-label">Even route</span>
-            <div className="pl-big num">{duration(s.duration_s)}</div>
-            <div className="pl-ticket-sub num">{distance(s.distance_m)} · {route.steps.filter((x) => x.maneuver !== 'arrive').length} steps</div>
+      <section className="sign" aria-label={`${duration(s.duration_s)} to ${p.destination}, ${distance(s.distance_m)}. ${verdict(route)}`}>
+        <div className="sign-rule" aria-hidden="true" />
+        <div className="sign-head">
+          <span className="sign-arrow" aria-hidden="true">
+            <ArrowUp size={24} strokeWidth={3} style={{ transform: `rotate(${heading(route)}deg)` }} />
+          </span>
+          <div className="sign-dest">
+            <span className="sign-small">To</span>
+            <strong>{p.destination}</strong>
           </div>
-          <Stamp text={stampText} bad={!route.fits_profile} id={id} />
+          <span className={`sign-status ${status.tone}`}><i aria-hidden="true">{status.mark}</i>{status.text}</span>
         </div>
-        <div className="pl-perf" aria-hidden="true" />
-        <div className="pl-ticket-bottom">
-          <div className={`pl-slope ${s.max_uphill > lim.max_uphill ? 'bad' : ''}`}>
-            <span>Steepest up</span><strong className="num">↑ {percent(s.max_uphill)}</strong>
-          </div>
-          <div className={`pl-slope ${s.max_downhill > lim.max_downhill ? 'bad' : ''}`}>
-            <span>Steepest down</span><strong className="num">↓ {percent(s.max_downhill)}</strong>
-          </div>
-          <div className={`pl-slope ${s.steps && lim.avoid_steps ? 'bad' : ''}`}>
-            <span>Steps</span><strong className="num">{s.steps || 'None'}</strong>
-          </div>
+        <div className="sign-time">
+          {/* keyed by the answer, so it flips like a departure board when it changes */}
+          <strong key={`${s.duration_s}|${p.preset}`} className="num">{duration(s.duration_s)}</strong>
+          <span className="num">{distance(s.distance_m)} · {steps} {steps === 1 ? 'step' : 'steps'}</span>
+        </div>
+        <div className="sign-bullets">
+          <Bullet tone={slopeTone(s.max_uphill, lim.max_uphill)} value={s.max_uphill.toFixed(1)} label={<>Max<br />climb %</>} />
+          <Bullet tone={slopeTone(s.max_downhill, lim.max_downhill)} value={s.max_downhill.toFixed(1)} label={<>Max<br />drop %</>} />
+          <Bullet tone={s.steps && lim.avoid_steps ? 'bad' : 'ok'} value={String(s.steps)} label={<>Steps on<br />the way</>} />
         </div>
       </section>
 
@@ -208,22 +228,26 @@ function ReachAnswer(p: PlannerProps) {
   const fill = `${((p.minutes - REACH_MIN) / (REACH_MAX - REACH_MIN)) * 100}%`
   return (
     <>
-      <section className="pl-ticket" aria-label={`In ${p.minutes} minutes you can reach ${pct}% of paths and ${reached.length} stations`}>
-        <div className="pl-ticket-top">
-          <div>
-            <span className="pl-ticket-label">Max {p.verb}</span>
-            <div className="pl-big num">{p.minutes} min</div>
-            <div className="pl-ticket-sub num">up to {r ? distance(r.radius_m) : '–'} on the flat</div>
+      <section className="sign" aria-label={`In ${p.minutes} minutes you can reach ${pct}% of paths and ${reached.length} stations`}>
+        <div className="sign-rule" aria-hidden="true" />
+        <div className="sign-head">
+          <span className="sign-arrow" aria-hidden="true"><CircleDot size={24} strokeWidth={3} /></span>
+          <div className="sign-dest">
+            <span className="sign-small">From</span>
+            <strong>{p.origin}</strong>
           </div>
-          <Stamp text={`${pct}% in reach`} bad={pct < 50} id={`${p.minutes}|${p.preset}|${pct}`} />
+          <span className={`sign-status ${pct >= 75 ? 'ok' : pct >= 45 ? 'mid' : 'bad'}`}><i aria-hidden="true" className="num">{pct}</i>% in reach</span>
         </div>
-        <input className="range pl-range" type="range" min={REACH_MIN} max={REACH_MAX} step={1} value={p.minutes}
+        <div className="sign-time">
+          <strong key={`${p.minutes}|${p.preset}`} className="num">{p.minutes} min</strong>
+          <span className="num">max {p.verb} · up to {r ? distance(r.radius_m) : '–'}</span>
+        </div>
+        <input className="range sign-range" type="range" min={REACH_MIN} max={REACH_MAX} step={1} value={p.minutes}
           onChange={(e) => p.onMinutes(Number(e.target.value))} aria-label="Minutes of travel"
           aria-valuetext={`${p.minutes} minutes`} style={{ '--fill': fill } as React.CSSProperties} />
-        <div className="pl-perf" aria-hidden="true" />
-        <div className="pl-ticket-bottom">
-          <div className="pl-slope"><span>Paths you can use</span><strong className="num">{r ? distance(r.sidewalk_m) : '–'}</strong></div>
-          <div className="pl-slope"><span>Stations</span><strong className="num">{reached.length}</strong></div>
+        <div className="sign-bullets">
+          <Bullet tone="info" value={r ? String(Math.round(r.sidewalk_m / 1609.344)) : '–'} label={<>Miles of path<br />you can use</>} />
+          <Bullet tone="ink" value={String(reached.length)} label={<>{reached.length === 1 ? 'Station' : 'Stations'}<br />in reach</>} />
         </div>
       </section>
 

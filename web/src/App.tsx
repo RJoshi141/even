@@ -1,4 +1,4 @@
-import { Check, CircleDot, Link2, LoaderCircle, PanelLeftClose, PanelLeftOpen, Route as RouteIcon, TriangleExclamationPoint, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, CircleDot, Link2, LoaderCircle, Route as RouteIcon, TriangleExclamationPoint, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Wordmark } from './components/icons'
 import { MapView, type Padding, type RingSpec, type Station } from './components/MapView'
@@ -431,10 +431,6 @@ export default function App() {
               aria-label="Copy a link to this route">
               {copied ? <><Check size={14} strokeWidth={3} /> Copied</> : <><Link2 size={14} strokeWidth={2.5} /> Share</>}
             </button>
-            <button className="btn icon" style={{ width: 34, minHeight: 34 }} onClick={() => setCollapsed(true)}
-              aria-label="Hide the plan" title="Hide the plan  [">
-              <PanelLeftClose size={16} strokeWidth={2.5} />
-            </button>
           </div>
         </header>
         <div className="side-scroll">
@@ -453,6 +449,11 @@ export default function App() {
         </footer>
         {search}
       </aside>
+      <button className="edge-tab" onClick={() => setCollapsed(!collapsed)}
+        aria-label={collapsed ? 'Show the plan' : 'Hide the plan'} aria-expanded={!collapsed}
+        title={`${collapsed ? 'Show' : 'Hide'} the plan  [`}>
+        {collapsed ? <ChevronRight size={18} strokeWidth={3} /> : <ChevronLeft size={18} strokeWidth={3} />}
+      </button>
       <main className="map-wrap">
         {map}
         {collapsed && (
@@ -462,10 +463,6 @@ export default function App() {
               {mode === 'reach' ? `Reach · ${minutes} min from ${origin.name}`
                 : route ? `${origin.name} → ${destination.name}` : 'Plan a route'}
             </span>
-            <button className="btn icon" style={{ width: 34, minHeight: 34 }} onClick={() => setCollapsed(false)}
-              aria-label="Show the plan" title="Show the plan  [" autoFocus>
-              <PanelLeftOpen size={16} strokeWidth={2.5} />
-            </button>
           </div>
         )}
         {dragging && <div className="drag-hint brutal">Release to set the {pending.current?.which === 'origin' ? 'start' : 'destination'}</div>}

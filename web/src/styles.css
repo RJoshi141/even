@@ -838,50 +838,7 @@ button.pl-row:hover { background: #fff; }
 .pl-stepper .btn.icon { width: 32px; min-height: 32px; }
 .pl-minutes { font-family: 'Anybody', var(--font); font-weight: 850; font-size: 20px; min-width: 76px; text-align: center; }
 
-/* the answer: an orange ticket, like the map's ink */
-.pl-ticket {
-  position: relative; padding: 16px 18px 16px;
-  background: var(--riso); color: var(--riso-ink);
-  border: 2px solid var(--ink); box-shadow: var(--shadow);
-}
-.pl-ticket-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.pl-ticket-label { font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
-.pl-big { font-family: 'Anybody', var(--font); font-weight: 850; font-stretch: 105%; font-size: 46px; line-height: 1; margin-top: 6px; letter-spacing: -0.01em; }
-.pl-ticket-sub { font-size: 13.5px; font-weight: 600; margin-top: 6px; }
-
-.pl-stamp {
-  flex: none; max-width: 128px; margin: 4px 2px 0 0;
-  padding: 7px 10px; text-align: center; line-height: 1.05;
-  font-family: 'Anybody', var(--font); font-weight: 850; font-stretch: 90%; font-size: 15px;
-  letter-spacing: 0.08em; text-transform: uppercase;
-  color: var(--riso-ink); border: 3px solid var(--riso-ink);
-  box-shadow: inset 0 0 0 2px var(--riso), inset 0 0 0 3.5px var(--riso-ink);
-  transform: rotate(-9deg);
-  animation: thump 0.38s cubic-bezier(.2,.9,.3,1.3) both;
-}
-.pl-stamp.bad { background: var(--riso-ink); color: var(--riso-paper); box-shadow: inset 0 0 0 2px var(--riso-ink), inset 0 0 0 3.5px var(--riso-paper); }
-@keyframes thump { from { opacity: 0; transform: rotate(-16deg) scale(1.9); } 60% { opacity: 1; } }
-
-/* the tear line, with notches */
-.pl-perf { position: relative; margin: 16px -18px 14px; border-top: 2px dashed var(--riso-ink); }
-.pl-perf::before, .pl-perf::after {
-  content: ''; position: absolute; top: -11px; width: 20px; height: 20px; border-radius: 50%;
-  background: var(--paper); border: 2px solid var(--ink);
-}
-.pl-perf::before { left: -12px; clip-path: inset(0 0 0 50%); }
-.pl-perf::after { right: -12px; clip-path: inset(0 50% 0 0); }
-
-.pl-ticket-bottom { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
-.pl-slope span { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
-.pl-slope strong { display: inline-block; font-family: 'Anybody', var(--font); font-weight: 850; font-size: 21px; margin-top: 3px; }
-.pl-slope.bad strong { background: var(--riso-ink); color: var(--riso-paper); padding: 0 6px; }
-
-.pl-range { margin-top: 14px; }
-.pl-range::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--riso-ink) var(--fill), var(--riso-paper) var(--fill)); }
-.pl-range::-moz-range-progress { background: var(--riso-ink); }
-.pl-range::-webkit-slider-thumb { background: var(--riso-paper); box-shadow: 0 0 0 2.5px var(--ink); border-color: var(--riso-ink); }
-
-/* details below the ticket */
+/* details below the sign */
 .pl-block { display: grid; gap: 10px; }
 .pl-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .pl-head h3 { margin: 0; font-family: 'Anybody', var(--font); font-weight: 850; font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; }
@@ -1031,3 +988,75 @@ kbd { font-family: var(--font); font-weight: 800; font-size: 13px; height: 26px;
 @media (max-width: 899px) {
   .wa { max-width: 340px; }
 }
+
+/* ---------- the answer: a wayfinding sign, like a station's ---------- */
+
+.sign {
+  position: relative; padding: 16px 18px 18px;
+  background: var(--riso-ink); color: #fff;
+  border: 2px solid var(--ink); box-shadow: var(--shadow);
+}
+/* the thin white rule along the top of a subway sign */
+.sign-rule { height: 3px; background: #fff; margin: 0 0 14px; }
+.sign-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.sign-arrow { width: 42px; height: 42px; display: grid; place-items: center; background: #fff; color: var(--riso-ink); }
+.sign-arrow svg { transition: transform 0.5s cubic-bezier(.3,1.3,.5,1); }
+.sign-small { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #a9a59c; }
+.sign-dest strong { display: block; font-size: 19px; font-weight: 700; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }
+.sign-status {
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  font-size: 9.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #e9e5dc;
+  white-space: nowrap;
+}
+.sign-status i {
+  width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  font-style: normal; font-weight: 900; font-size: 15px; color: #fff;
+}
+.sign-status.ok i, .sign-bullet b.ok { background: var(--easy); }
+.sign-status.mid i, .sign-bullet b.mid { background: var(--moderate); }
+.sign-status.bad i, .sign-bullet b.bad { background: #d9342b; }
+.sign-bullet b.info { background: var(--brand); }
+.sign-bullet b.ink { background: #fff; color: var(--riso-ink); }
+
+.sign-time {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px;
+  margin-top: 16px; padding-top: 14px; border-top: 1px solid rgb(255 255 255 / 0.2);
+}
+.sign-time strong {
+  display: inline-block; font-size: 46px; font-weight: 700; letter-spacing: -0.03em; line-height: 1;
+  transform-origin: 50% 0; animation: flap 0.45s cubic-bezier(.2,.9,.3,1);
+}
+@keyframes flap { from { transform: perspective(400px) rotateX(-85deg); opacity: 0.3; } }
+.sign-time span { font-size: 14px; color: #cfcac0; }
+
+.sign-bullets {
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px;
+  margin-top: 16px; padding-top: 14px; border-top: 1px solid rgb(255 255 255 / 0.2);
+}
+.sign-bullet { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.sign-bullet b {
+  flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 12px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums;
+}
+.sign-bullet span { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #cfcac0; line-height: 1.25; }
+
+.sign-range { margin-top: 14px; }
+.sign-range::-webkit-slider-runnable-track { border-color: #fff; background: linear-gradient(to right, #fff var(--fill), #3a3631 var(--fill)); }
+.sign-range::-moz-range-track { border-color: #fff; background: #3a3631; }
+.sign-range::-moz-range-progress { background: #fff; }
+.sign-range::-webkit-slider-thumb { background: var(--riso); border-color: var(--riso-ink); box-shadow: 0 0 0 2px #fff; }
+.sign-range::-moz-range-thumb { background: var(--riso); box-shadow: 0 0 0 2px #fff; }
+
+/* ---------- the collapse tab, riding the middle of the panel's right edge ---------- */
+
+.edge-tab {
+  position: absolute; z-index: 6; top: 50%; left: var(--side);
+  width: 24px; height: 64px; margin-left: -1px; transform: translateY(-50%);
+  display: grid; place-items: center; padding: 0;
+  background: var(--paper); color: var(--ink);
+  border: 2px solid var(--ink); border-left: 0;
+  box-shadow: 3px 3px 0 var(--ink);
+  transition: left 0.32s cubic-bezier(.3,.8,.3,1), background-color 0.12s, width 0.12s;
+}
+.edge-tab:hover { background: #fff; width: 28px; }
+.app.collapsed .edge-tab { left: 0; margin-left: 0; }
