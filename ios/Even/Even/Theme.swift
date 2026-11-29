@@ -186,25 +186,13 @@ extension Font {
     }
 }
 
-/// Profile icon at a given size. SF Symbols size by font, the cane asset by frame.
+/// Profile icon at a given size, at rest. The same drawn glyphs as the web (see PresetGlyph).
 struct PresetIcon: View {
     let preset: Preset
     var size: CGFloat = 20
 
     var body: some View {
-        if preset == .walker {
-            Image("CaneUser")
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .frame(width: size, height: size)
-                .accessibilityHidden(true)
-        } else {
-            Image(systemName: preset.symbol)
-                .font(.system(size: size * 0.85, weight: .medium))
-                .frame(width: size, height: size)
-                .accessibilityHidden(true)
-        }
+        PresetGlyph(preset: preset, size: size).accessibilityHidden(true)
     }
 }
 
