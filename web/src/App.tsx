@@ -303,9 +303,10 @@ export default function App() {
 
   if (!onboarded) {
     return (
-      <Onboarding initial={preset} onFinish={(p, start) => {
+      <Onboarding initial={preset} onFinish={(p, start, m) => {
         write('onboarded', '1')
         setPresetState(p)
+        setModeState(m)
         if (start) setOrigin({ name: 'Current location', point: start })
         setOnboarded(true)
         refit()

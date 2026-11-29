@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Feature, FeatureCollection, Geometry } from 'geojson'
 import type { Graph } from '../lib/graph'
 import { COVERAGE } from '../lib/places'
-import { addRisoPatterns, RISO, risoStyle } from '../lib/riso'
+import { addRisoPatterns, ensureRisoImage, RISO, risoStyle } from '../lib/riso'
 import { networkGeoJSON, type Reach } from '../lib/routing'
 import type { Coord, InspectResponse, Point, Profile, Route } from '../lib/types'
 import { Ring, type RingLabels, type Knob } from './Ring'
@@ -58,6 +58,7 @@ function east(p: Point, meters: number): [number, number] {
 
 /** Our layers: the same on both plates, so they read across the ring's edge. */
 function addDataLayers(m: maplibregl.Map) {
+  ensureRisoImage(m, 'stop-square')
   for (const id of ['network', 'route', 'gap', 'inspect', 'reach', 'reach-blocked', 'stops']) {
     m.addSource(id, { type: 'geojson', data: empty() })
   }

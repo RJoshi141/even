@@ -906,3 +906,99 @@ button.pl-row:hover { background: #fff; }
 .pl-gap { margin-top: 2px; }
 .pl .tl-step { padding-right: 0; }
 .pl-tag.key i.key-drag { width: 22px; height: 22px; font-size: 10px; box-shadow: 0 0 0 1.5px var(--riso-paper), 0 0 0 3px var(--riso-ink); }
+
+/* ---------- onboarding, all five pages ---------- */
+
+.intro-bar { gap: 20px; }
+.ob-steps { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+.ob-steps button {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 10px; background: none; border: 2px solid transparent;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+}
+.ob-steps button .num { font-family: 'Anybody', var(--font); font-weight: 850; font-size: 12px; }
+.ob-steps button.done { color: var(--ink); }
+.ob-steps button.done:hover { border-color: var(--ink); }
+.ob-steps button.on { color: #fff; background: var(--brand); border-color: var(--ink); box-shadow: 2px 2px 0 var(--ink); }
+.ob-steps button:disabled { cursor: default; opacity: 0.55; }
+.ob-hint { font-size: 13px; color: var(--muted); }
+
+.ob-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 28px; max-width: 560px; }
+.ob-facts > div { padding: 12px 12px 10px; border-top: 3px solid var(--ink); }
+.ob-facts strong { display: block; font-family: 'Anybody', var(--font); font-weight: 850; font-size: 28px; line-height: 1; }
+.ob-facts span { display: block; font-size: 13px; color: var(--muted); margin-top: 6px; line-height: 1.3; }
+
+.ob-chips { display: flex; gap: 10px; margin-top: 30px; justify-content: center; flex-wrap: wrap; }
+
+.ob-legend { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 22px; font-size: 13.5px; font-weight: 600; }
+.ob-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.ob-legend i { width: 26px; height: 7px; border-radius: 4px; }
+.ob-legend i.over { background: var(--over); position: relative; }
+.ob-legend i.over::after { content: ''; position: absolute; left: 9px; top: 2.5px; width: 8px; height: 2px; background: #fff; }
+
+.ob-cards { display: grid; gap: 14px; }
+.ob-card { position: relative; padding: 16px 16px 16px 130px; min-height: 104px; }
+.ob-card-art {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 112px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--paper-deep); border-right: 2px solid var(--ink);
+}
+.ob-num { font-family: 'Anybody', var(--font); font-weight: 850; font-size: 12px; color: var(--riso); }
+.ob-card h2 { margin: 2px 0 6px; font-size: 17px; text-transform: uppercase; letter-spacing: 0.06em; }
+.ob-card p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.45; }
+.ob-card p b { color: var(--ink); }
+
+.limits-card { align-items: flex-start; }
+.ob-limits-icon { width: 64px; height: 64px; flex: none; display: grid; place-items: center; background: var(--riso-paper); color: var(--riso-ink); border: 2px solid var(--ink); }
+.ob-limits-text { margin: 8px 0 0; font-size: 13.5px; line-height: 1.4; opacity: 0.95; }
+.ob-chip { flex: none; padding: 3px 7px; border: 1.5px solid var(--ink); font-size: 12px; font-weight: 700; background: var(--paper); }
+
+.ob-tips { list-style: none; margin: 24px 0 0; padding: 0; display: grid; gap: 12px; max-width: 520px; }
+.ob-tips li { display: flex; align-items: center; gap: 12px; font-size: 15px; color: var(--muted); }
+.ob-tips li > :first-child { flex: none; width: 26px; display: inline-grid; place-items: center; color: var(--ink); }
+.ob-tips b { color: var(--ink); }
+.ob-dial { height: 26px; border-radius: 50%; background: var(--riso-ink); color: var(--riso-paper) !important; font-family: 'Anybody', var(--font); font-weight: 850; font-size: 11px; }
+kbd { font-family: var(--font); font-weight: 800; font-size: 13px; height: 26px; border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); background: var(--paper); }
+
+.ob-modes { display: grid; gap: 16px; }
+.ob-mode {
+  display: flex; align-items: center; gap: 18px; padding: 14px; text-align: left;
+  transition: transform 0.12s, box-shadow 0.12s, background-color 0.12s;
+}
+.ob-mode:hover { background: #fff; }
+.ob-mode:active { transform: translate(3px, 3px); box-shadow: none; }
+.ob-mode[aria-checked='true'] { background: var(--brand-soft); box-shadow: 6px 6px 0 var(--ink); }
+.ob-ring { flex: none; border: 2px solid var(--ink); }
+.ob-mode-t { display: block; font-family: 'Anybody', var(--font); font-weight: 850; font-size: 20px; text-transform: uppercase; letter-spacing: 0.02em; }
+.ob-mode-d { display: block; font-size: 14px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
+
+.ob-coverage { margin: 18px 0 0; font-size: 14.5px; max-width: 30em; padding: 10px 12px; border-left: 5px solid var(--riso); background: rgb(255 106 19 / 0.08); }
+
+.ob-back { display: flex; align-items: center; gap: 12px; padding: 0 0 26px; font-size: 13px; }
+
+@media (max-width: 899px) {
+  .ob-steps { display: none; }
+  .ob-facts { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .ob-facts strong { font-size: 22px; }
+  .ob-card { padding-left: 16px; padding-top: 70px; }
+  .ob-card-art { bottom: auto; height: 58px; width: 100%; border-right: 0; border-bottom: 2px solid var(--ink); }
+}
+
+/* each onboarding page: the words, the choice or picture beside them, then the action.
+   On phones the action comes after the choice, pinned to the bottom so it's always in reach */
+.intro-main {
+  grid-template-areas: "text side" "actions side";
+  grid-template-rows: auto auto; row-gap: 0;
+}
+.intro-main > :first-child { grid-area: text; align-self: end; }
+.intro-main > :nth-child(2) { grid-area: side; }
+.intro-main > .intro-actions { grid-area: actions; align-self: start; }
+
+@media (max-width: 899px) {
+  .intro-main { grid-template-areas: "text" "side" "actions"; row-gap: 28px; }
+  .intro-main > .intro-actions {
+    position: sticky; bottom: 0; z-index: 2; margin: 0 -28px; padding: 14px 28px 16px;
+    background: linear-gradient(to bottom, rgb(251 250 247 / 0), var(--paper) 22%);
+  }
+  .ob-back { padding-top: 4px; }
+}

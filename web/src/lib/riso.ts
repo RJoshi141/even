@@ -187,12 +187,17 @@ const PATTERNS: Record<string, () => ReturnType<typeof tile>> = {
   }),
 }
 
-/** Supplies the textures when the style asks for them. */
-export function addRisoPatterns(map: MapLibre) {
-  map.on('styleimagemissing', (e: { id: string }) => {
-    const make = PATTERNS[e.id]
-    if (!make || map.hasImage(e.id)) return
-    const { image, ratio } = make()
-    map.addImage(e.id, image, { pixelRatio: ratio })
-  })
+function ensure(map: MapLibre, id: string) {
+  const make = PATTERNS[id]
+  if (!make || map.hasImage(id)) return
+  const { image, ratio } = make()
+  map.addImage(id, image, { pixelRatio: ratio })
 }
+
+/** Supplies the textures when the style asks for them, and adds the ones our own layers use up front. */
+export function addRisoPatterns(map: MapLibre) {
+  map.on('styleimagemissing', (e: { id: string }) => ensure(map, e.id))
+  map.on('style.load', () => ensure(map, 'stop-square'))
+}
+
+export const ensureRisoImage = ensure
