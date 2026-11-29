@@ -1134,3 +1134,14 @@ button.pl-row:hover { box-shadow: inset 4px 0 0 var(--blue); }
 .station-row:hover .station-go, .station-row:focus-visible .station-go { color: var(--brand-press); }
 .station-row:hover { background: var(--brand-soft); }
 .sign-arrow { background: var(--blue); color: #fff; box-shadow: inset 0 0 0 2px #fff; }
+
+/* header: everything hangs from the same top line as the wordmark, the area is a plain label */
+.side-head { align-items: flex-start; }
+.side-head .wordmark { line-height: 1; margin-top: -2px; }
+.area-chip { border: 0; background: none; padding: 0; margin-top: 4px; gap: 5px; }
+.area-chip::before { content: none; }
+.area-chip svg { color: var(--brand); flex: none; }
+.side-head .btn { margin-top: 0; }
+
+/* no blue edge on hovered rows */
+button.pl-row:hover { box-shadow: none; }

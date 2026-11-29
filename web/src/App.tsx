@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, ChevronRight, CircleDot, Link2, LoaderCircle, Route as RouteIcon, TriangleExclamationPoint, X } from 'lucide-react'
+import { Check, ChevronLeft, MapPin, ChevronRight, CircleDot, Link2, LoaderCircle, Route as RouteIcon, TriangleExclamationPoint, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Wordmark } from './components/icons'
 import { MapView, type Padding, type RingSpec, type Station } from './components/MapView'
@@ -422,9 +422,11 @@ export default function App() {
     <div className={`app ${collapsed ? 'collapsed' : ''}`}>
       <aside className="side grid-paper" aria-label="Route planner" aria-hidden={collapsed} inert={collapsed}>
         <header className="side-head">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
             <Wordmark size={26} />
-            <span className="area-chip" title="The area Even has data for">SF · Mission & SoMa</span>
+            <span className="area-chip" title="The area Even has data for">
+              <MapPin size={14} strokeWidth={2.5} aria-hidden="true" />SF · Mission & SoMa
+            </span>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="btn" style={{ minHeight: 34, padding: '0 10px', fontSize: 11 }} onClick={copyLink}
