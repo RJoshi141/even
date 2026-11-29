@@ -115,8 +115,8 @@ class Heap {
 
 interface Tree { dist: Float64Array; viaEdge: Int32Array; prev: Int32Array }
 
-/** Directed Dijkstra from src. Stops early once dst is settled, if given. */
-function dijkstra(g: Graph, cost: Cost, src: number, dst = -1): Tree {
+/** Directed Dijkstra from src. Stops early once dst is settled, or once costs pass `limit`. */
+function dijkstra(g: Graph, cost: Cost, src: number, dst = -1, limit = Infinity): Tree {
   const n = g.nodeCount
   const dist = new Float64Array(n).fill(Infinity)
   const viaEdge = new Int32Array(n).fill(-1)
@@ -128,6 +128,7 @@ function dijkstra(g: Graph, cost: Cost, src: number, dst = -1): Tree {
   while (heap.size) {
     const [d, u] = heap.pop()
     if (done[u]) continue
+    if (d > limit) break
     done[u] = 1
     if (u === dst) break
     for (let k = g.adjStart[u]; k < g.adjStart[u + 1]; k++) {
@@ -555,4 +556,102 @@ function consolidate(groups: Group[]): Group[] {
     out.push(g)
   })
   return out
+}
+
+// ---------- reach: everywhere you can get to in a time, within your limits ----------
+
+/** Seconds to travel an edge one way, or -1 when the profile can't use it that way. */
+export function travelTime(g: Graph, p: Profile): Cost {
+  return (e, forward) => {
+    const blocked = (p.avoid_steps && g.kind[e] === 'steps') || (p.require_ramps && g.curb[e] === 'barrier')
+    const climb = forward ? g.grade[e] : -g.grade[e]
+    if (blocked || climb > p.max_uphill || -climb > p.max_downhill) return -1
+    // same pace model as the route summary: uphill slows you down, floor at 40% of flat speed
+    return g.length[e] / (p.speed_mps * Math.max(0.4, 1 - Math.max(climb, 0) / 20))
+  }
+}
+
+export interface Reach {
+  origin: Point
+  snap_m: number
+  seconds: number
+  radius_m: number // the furthest anyone could go on flat ground in the time
+  sidewalk_m: number // length of path reachable
+  nearby_m: number // length of all path inside the ring, reachable or not
+  reached: FeatureCollection<LineString> // paths you can get to
+  blocked: FeatureCollection<LineString> // paths inside the ring your limits rule out
+  time: Float64Array // seconds to each node, Infinity if out of reach
+}
+
+/** Part of an edge's line, from fraction a to b of its length. */
+function slice(coords: Coord[], a: number, b: number): Coord[] {
+  const legs = coords.slice(1).map((c, i) => distM(coords[i], c))
+  const total = legs.reduce((x, y) => x + y, 0) || 1
+  const at = (f: number): [Coord, number] => {
+    let want = f * total
+    for (let i = 0; i < legs.length; i++) {
+      if (want <= legs[i] || i === legs.length - 1) {
+        const t = legs[i] ? Math.min(1, want / legs[i]) : 0
+        return [[coords[i][0] + (coords[i + 1][0] - coords[i][0]) * t, coords[i][1] + (coords[i + 1][1] - coords[i][1]) * t], i]
+      }
+      want -= legs[i]
+    }
+    return [coords[coords.length - 1], legs.length - 1]
+  }
+  const [p0, i0] = at(a)
+  const [p1, i1] = at(b)
+  return [p0, ...coords.slice(i0 + 1, i1 + 1), p1]
+}
+
+export function reach(g: Graph, origin: Point, p: Profile, seconds: number): Reach {
+  const [src, snapM] = snap(g, origin, 'starting point')
+  const cost = travelTime(g, p)
+  const { dist } = dijkstra(g, cost, src, -1, seconds)
+  const radius = seconds * p.speed_mps
+  const here: Coord = [g.lon[src], g.lat[src]]
+
+  const reached: Feature<LineString>[] = []
+  const blocked: Feature<LineString>[] = []
+  let meters = 0, nearby = 0
+  const line = (coordinates: Coord[]): Feature<LineString> => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } })
+
+  for (let e = 0; e < g.edgeCount; e++) {
+    if (g.kind[e] === 'elevator') continue
+    const mid = g.geomStart[e] + Math.floor((g.geomStart[e + 1] - g.geomStart[e]) / 2)
+    const inside = distM(here, [g.xy[2 * mid], g.xy[2 * mid + 1]]) <= radius
+    if (inside) nearby += g.length[e]
+    const s = g.source[e], t = g.target[e]
+    const fwd = cost(e, true), rev = cost(e, false)
+    // how far along the edge you get from each end before time runs out
+    const fromS = fwd >= 0 && dist[s] <= seconds ? Math.min(1, (seconds - dist[s]) / Math.max(fwd, 1e-6)) : 0
+    const fromT = rev >= 0 && dist[t] <= seconds ? Math.min(1, (seconds - dist[t]) / Math.max(rev, 1e-6)) : 0
+    if (fromS + fromT >= 1) {
+      reached.push(line(edgeCoords(g, e)))
+      meters += g.length[e]
+      continue
+    }
+    if (fromS > 0.02) { reached.push(line(slice(edgeCoords(g, e), 0, fromS))); meters += g.length[e] * fromS }
+    if (fromT > 0.02) { reached.push(line(slice(edgeCoords(g, e), 1 - fromT, 1))); meters += g.length[e] * fromT }
+    // inside the ring but ruled out by a hill, steps or a missing ramp, both ways
+    if (fwd < 0 && rev < 0 && inside) blocked.push(line(edgeCoords(g, e)))
+  }
+
+  return {
+    origin, snap_m: round1(snapM), seconds, radius_m: radius, sidewalk_m: Math.round(meters), nearby_m: Math.round(nearby),
+    reached: { type: 'FeatureCollection', features: reached },
+    blocked: { type: 'FeatureCollection', features: blocked },
+    time: dist,
+  }
+}
+
+/** Seconds to the reachable sidewalk nearest a point, if one is within `within` meters. */
+export function timeTo(g: Graph, r: Reach, pt: Point, within = 60): number | null {
+  let best: number | null = null
+  for (let i = 0; i < g.nodeCount; i++) {
+    if (r.time[i] > r.seconds) continue
+    if (Math.abs(g.lat[i] - pt.lat) > 0.001 || Math.abs(g.lon[i] - pt.lon) > 0.0013) continue
+    if (distM([g.lon[i], g.lat[i]], [pt.lon, pt.lat]) > within) continue
+    if (best === null || r.time[i] < best) best = r.time[i]
+  }
+  return best
 }

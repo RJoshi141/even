@@ -21,8 +21,16 @@ const tunnel: Expr = ['==', ['get', 'brunnel'], 'tunnel']
 
 const BOLD = ['Noto Sans Bold']
 
-export function risoStyle(): StyleSpecification {
+/**
+ * Two plates, like the print: `ground` is orange with paper streets (everywhere),
+ * `paper` swaps them, paper with orange streets (inside the ring).
+ */
+export function risoStyle(plate: 'ground' | 'paper' = 'ground'): StyleSpecification {
   const { orange, orangeDeep, paper, ink } = RISO
+  const inside = plate === 'paper'
+  const groundColor = inside ? paper : orange
+  const street = inside ? orange : paper
+  const pattern = (name: string) => (inside ? `${name}-paper` : name)
   return {
     version: 8,
     glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
@@ -30,40 +38,49 @@ export function risoStyle(): StyleSpecification {
       omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
     },
     layers: [
-      { id: 'ground', type: 'background', paint: { 'background-color': orange } },
+      { id: 'ground', type: 'background', paint: { 'background-color': groundColor } },
 
-      // water: paper rules, like a hatched plate
+      // water: ruled, like a hatched plate
       { id: 'water', type: 'fill', source: 'omt', 'source-layer': 'water', filter: lines('Polygon'),
-        paint: { 'fill-pattern': 'riso-rules' } },
+        paint: { 'fill-pattern': pattern('riso-rules') } },
       { id: 'water-edge', type: 'line', source: 'omt', 'source-layer': 'water', filter: lines('Polygon'),
-        paint: { 'line-color': paper, 'line-width': 1.2 } },
+        paint: { 'line-color': street, 'line-width': 1.2 } },
 
       // parks and greens: halftone dots
       { id: 'park', type: 'fill', source: 'omt', 'source-layer': 'park', filter: lines('Polygon'),
-        paint: { 'fill-pattern': 'riso-dots' } },
+        paint: { 'fill-pattern': pattern('riso-dots') } },
       { id: 'green', type: 'fill', source: 'omt', 'source-layer': 'landcover', filter: cls('grass', 'wood'),
-        paint: { 'fill-pattern': 'riso-dots' } },
+        paint: { 'fill-pattern': pattern('riso-dots') } },
 
-      // buildings sink a shade into the orange, so the blocks get texture without noise
+      // buildings: a shade into the orange outside, a pale tint of it on paper
       { id: 'building', type: 'fill', source: 'omt', 'source-layer': 'building', minzoom: 14,
-        paint: { 'fill-color': orangeDeep, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 15.5, 0.75] } },
+        paint: {
+          'fill-color': inside ? '#fde3d2' : orangeDeep,
+          'fill-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 15.5, inside ? 0.9 : 0.75],
+        } },
 
-      // streets: paper, by size
+      // streets, by size. On paper the big ones are drawn as outlines, like the print
       { id: 'path', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 15,
         filter: ['all', lines('LineString'), cls('path'), notTunnel],
-        paint: { 'line-color': paper, 'line-width': w(0.3, 0.8, 1.6), 'line-dasharray': [2, 1.5], 'line-opacity': 0.85 } },
+        paint: { 'line-color': street, 'line-width': w(0.3, 0.8, 1.6), 'line-dasharray': [2, 1.5], 'line-opacity': 0.85 } },
       { id: 'minor', type: 'line', source: 'omt', 'source-layer': 'transportation',
         filter: ['all', lines('LineString'), cls('minor', 'service'), notTunnel],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': paper, 'line-width': w(0.5, 2.2, 10) } },
+        paint: { 'line-color': street, 'line-width': inside ? w(0.4, 1.2, 3) : w(0.5, 2.2, 10) } },
       { id: 'major', type: 'line', source: 'omt', 'source-layer': 'transportation',
         filter: ['all', lines('LineString'), cls('primary', 'secondary', 'tertiary', 'trunk'), notTunnel],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': paper, 'line-width': w(1.1, 4, 18) } },
+        paint: { 'line-color': street, 'line-width': w(1.1, 4, 18) } },
+      ...(inside ? [{
+        id: 'major-hollow', type: 'line', source: 'omt', 'source-layer': 'transportation',
+        filter: ['all', lines('LineString'), cls('primary', 'secondary', 'tertiary', 'trunk'), notTunnel],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': paper, 'line-width': w(0, 2.4, 15) },
+      } as const] : []),
       { id: 'motorway-casing', type: 'line', source: 'omt', 'source-layer': 'transportation',
         filter: ['all', lines('LineString'), cls('motorway'), notTunnel],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': ink, 'line-width': w(2.2, 7, 24) } },
+        paint: { 'line-color': inside ? orange : ink, 'line-width': w(2.2, 7, 24) } },
       { id: 'motorway', type: 'line', source: 'omt', 'source-layer': 'transportation',
         filter: ['all', lines('LineString'), cls('motorway'), notTunnel],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
@@ -85,7 +102,7 @@ export function risoStyle(): StyleSpecification {
           'text-size': ['interpolate', ['linear'], ['zoom'], 14.5, 8.5, 18, 12], 'text-letter-spacing': 0.08,
           'text-max-angle': 30,
         },
-        paint: { 'text-color': ink, 'text-halo-color': paper, 'text-halo-width': 1.4 } },
+        paint: { 'text-color': inside ? orange : ink, 'text-halo-color': paper, 'text-halo-width': 1.4 } },
       { id: 'water-names', type: 'symbol', source: 'omt', 'source-layer': 'water_name',
         layout: { 'text-field': ['upcase', ['get', 'name']], 'text-font': BOLD, 'text-size': 11, 'text-letter-spacing': 0.25 },
         paint: { 'text-color': ink, 'text-halo-color': paper, 'text-halo-width': 2 } },
@@ -99,7 +116,7 @@ export function risoStyle(): StyleSpecification {
 
       // stations: paper discs with an ink rim, like stops on a transit map
       { id: 'stations', type: 'circle', source: 'omt', 'source-layer': 'poi', minzoom: 13,
-        filter: ['all', cls('railway'), ['match', ['get', 'subclass'], ['station', 'halt', 'subway', 'tram_stop'], true, false]],
+        filter: STATION_FILTER,
         paint: {
           'circle-color': paper, 'circle-stroke-color': ink,
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 3, 17, 6],
@@ -112,9 +129,16 @@ export function risoStyle(): StyleSpecification {
           'text-anchor': 'left', 'text-offset': [0.9, 0], 'text-max-width': 9,
         },
         paint: { 'text-color': ink, 'text-halo-color': paper, 'text-halo-width': 2.2 } },
-    ],
+    ] as StyleSpecification['layers'],
   }
 }
+
+/** Rail stations only (BART, Muni Metro, Caltrain), for the list of places you can reach. */
+export const RAIL_STATION_FILTER: Expr =
+  ['all', ['match', ['get', 'class'], ['railway'], true, false], ['match', ['get', 'subclass'], ['station', 'halt', 'subway'], true, false]]
+
+export const STATION_FILTER: Expr =
+  ['all', ['match', ['get', 'class'], ['railway'], true, false], ['match', ['get', 'subclass'], ['station', 'halt', 'subway', 'tram_stop'], true, false]]
 
 // ---------- print textures, drawn once into small tiles ----------
 
@@ -144,6 +168,26 @@ const PATTERNS: Record<string, () => ReturnType<typeof tile>> = {
     c.fillRect(0, 0, s, s)
     c.fillStyle = RISO.paper
     c.fillRect(0, 0, s, 1.6)
+  }),
+  // the same, swapped, for inside the ring
+  'riso-dots-paper': () => tile(6, (c, s) => {
+    c.fillStyle = RISO.paper
+    c.fillRect(0, 0, s, s)
+    c.fillStyle = RISO.orange
+    for (const [x, y] of [[0, 0], [s, 0], [0, s], [s, s], [s / 2, s / 2]]) {
+      c.beginPath(); c.arc(x, y, 1.05, 0, Math.PI * 2); c.fill()
+    }
+  }),
+  'riso-rules-paper': () => tile(4, (c, s) => {
+    c.fillStyle = RISO.paper
+    c.fillRect(0, 0, s, s)
+    c.fillStyle = RISO.orange
+    c.fillRect(0, 0, s, 1.1)
+  }),
+  // a crossing on the route: a black square stop
+  'stop-square': () => tile(12, (c) => {
+    c.fillStyle = RISO.ink
+    c.fillRect(1, 1, 10, 10)
   }),
 }
 

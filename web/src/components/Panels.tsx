@@ -87,25 +87,37 @@ export function ProfilePanel({ preset, onChange, onSetUpAgain }: {
 
 // ---------- legend ----------
 
-export function Legend({ profile }: { profile: Profile }) {
+export function Legend({ profile, mode = 'route' }: { profile: Profile; mode?: 'route' | 'reach' }) {
   const limit = Math.min(profile.max_uphill, profile.max_downhill)
   const row = (sw: React.ReactNode, t: string, d: string) => (
     <div className="legend-row"><span className="sw">{sw}</span><span><span className="t" style={{ display: 'block' }}>{t}</span><span className="d">{d}</span></span></div>
   )
+  const disc = (fill: string, stroke: string) => (
+    <span style={{ width: 14, height: 14, borderRadius: '50%', background: fill, border: `2.5px solid ${stroke}` }} />
+  )
   return (
     <div className="legend brutal" role="region" aria-label="Map legend">
-      <span className="label">Slope</span>
-      {row(<span className="line-sw" style={{ background: 'var(--easy)' }} />, 'Easy', 'Under 3%')}
-      {row(<span className="line-sw" style={{ background: 'var(--moderate)' }} />, 'Moderate', `3 to ${limit}%`)}
-      {row(<span className="line-sw over" style={{ background: 'var(--over)' }} />, 'Over your limit', `Over ${limit}%, avoided`)}
-      <span className="label">Curbs</span>
-      {row(<CurbMarker kind="unknown" />, 'Not surveyed', 'Curb status unknown')}
-      {row(<CurbMarker kind="poor" />, 'Steep or worn ramp', 'Usable with care')}
-      {row(<CurbMarker kind="barrier" />, 'No curb ramp', 'Not passable')}
-      <span className="label">Map</span>
-      {row(<LetterPin letter="A" size={20} />, 'Start', 'Drag it to move')}
-      {row(<LetterPin letter="B" size={20} />, 'Destination', 'Drag it to move')}
-      {row(<span style={{ width: 24, height: 8, borderRadius: 4, background: 'radial-gradient(circle, var(--ink) 1.4px, transparent 1.6px) 0 50% / 6px 6px repeat-x, var(--riso-paper)', border: '1px solid var(--hairline)' }} />, 'Gap', "Distance your limits can't cover")}
+      {mode === 'reach' ? <>
+        <span className="label">Reach</span>
+        {row(<span className="line-sw" style={{ background: 'var(--riso-ink)', height: 4 }} />, 'You can get here', 'In the time, within your limits')}
+        {row(<span style={{ width: 24, height: 4, background: 'radial-gradient(circle, var(--riso-ink) 1.3px, transparent 1.5px) 0 50% / 5px 4px repeat-x' }} />, 'Ruled out', 'A hill, steps or no curb ramp')}
+        {row(disc('var(--riso-ink)', 'var(--riso-paper)'), 'Station within reach', 'Click it in the list to route there')}
+        {row(disc('var(--riso-paper)', 'var(--riso-ink)'), 'Station out of reach', 'Needs more time, or a detour')}
+      </> : <>
+        <span className="label">Slope</span>
+        {row(<span className="line-sw" style={{ background: 'var(--easy)' }} />, 'Easy', 'Under 3%')}
+        {row(<span className="line-sw" style={{ background: 'var(--moderate)' }} />, 'Moderate', `3 to ${limit}%`)}
+        {row(<span className="line-sw over" style={{ background: 'var(--over)' }} />, 'Over your limit', `Over ${limit}%, avoided`)}
+        <span className="label">Curbs</span>
+        {row(<CurbMarker kind="unknown" />, 'Not surveyed', 'Curb status unknown')}
+        {row(<CurbMarker kind="poor" />, 'Steep or worn ramp', 'Usable with care')}
+        {row(<CurbMarker kind="barrier" />, 'No curb ramp', 'Not passable')}
+        <span className="label">Map</span>
+        {row(<LetterPin letter="A" size={20} />, 'Start', 'Drag it to move')}
+        {row(<LetterPin letter="B" size={20} />, 'Destination', 'Drag it to move')}
+        {row(<span style={{ width: 12, height: 12, background: 'var(--riso-ink)' }} />, 'Crossing', 'Each step is a stop on the line')}
+        {row(<span style={{ width: 24, height: 8, borderRadius: 4, background: 'radial-gradient(circle, var(--ink) 1.4px, transparent 1.6px) 0 50% / 6px 6px repeat-x, var(--riso-paper)', border: '1px solid var(--hairline)' }} />, 'Gap', "Distance your limits can't cover")}
+      </>}
     </div>
   )
 }

@@ -1,15 +1,18 @@
-import { Check, Link2, LoaderCircle, TriangleExclamationPoint, X } from 'lucide-react'
+import { Check, CircleDot, Link2, LoaderCircle, Route as RouteIcon, TriangleExclamationPoint, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Wordmark } from './components/icons'
-import { MapView, type Padding } from './components/MapView'
+import { MapView, type Padding, type RingSpec, type Station } from './components/MapView'
+import { REACH_MAX, REACH_MIN, ReachPanel, reachVerb, type ReachStation } from './components/ReachPanel'
+import type { Knob, RingLabels } from './components/Ring'
 import { Onboarding } from './components/Onboarding'
 import { InspectCard, Legend, MapButtons, PlacesCard, ProfilePanel, ProfileSegmented } from './components/Panels'
 import { PlaceSearch } from './components/PlaceSearch'
 import { Directions, TripInfo, TripSummary, type Panel } from './components/TripPanels'
 import { loadGraph, type Graph } from './lib/graph'
+import { distance } from './lib/format'
 import { CIVIC_CENTER, nameFor, SUGGESTIONS, type Place } from './lib/places'
 import { isPreset, PRESETS } from './lib/presets'
-import { inspect, OutsideCoverage, plan } from './lib/routing'
+import { distM, inspect, OutsideCoverage, plan, reach as reachFrom, timeTo } from './lib/routing'
 import { read, write } from './lib/storage'
 import type { Coord, Point, PresetName, RouteResponse } from './lib/types'
 
@@ -29,10 +32,26 @@ function parsePlace(v: string | null): Place | null {
 
 const placeParam = (p: Place) => `${p.point.lat.toFixed(5)},${p.point.lon.toFixed(5)},${p.name}`
 
+type Mode = 'route' | 'reach'
+
 function fromUrl() {
   const q = new URLSearchParams(location.search)
   const preset = q.get('p')
-  return { origin: parsePlace(q.get('a')), destination: parsePlace(q.get('b')), preset: isPreset(preset) ? preset : null }
+  const t = Number(q.get('t'))
+  return {
+    origin: parsePlace(q.get('a')), destination: parsePlace(q.get('b')), preset: isPreset(preset) ? preset : null,
+    mode: (q.get('m') === 'reach' ? 'reach' : 'route') as Mode,
+    minutes: Number.isFinite(t) && t >= REACH_MIN && t <= REACH_MAX ? Math.round(t) : 10,
+  }
+}
+
+/** The trip ring: the smallest easy circle around the route and both pins, with a little air. */
+function tripRing(points: [number, number][]): RingSpec | null {
+  if (!points.length) return null
+  const lons = points.map((p) => p[0]), lats = points.map((p) => p[1])
+  const center = { lon: (Math.min(...lons) + Math.max(...lons)) / 2, lat: (Math.min(...lats) + Math.max(...lats)) / 2 }
+  const far = Math.max(...points.map((p) => distM([center.lon, center.lat], p)))
+  return { center, meters: far * 1.08 + 45 }
 }
 
 function useIsMobile() {
@@ -56,6 +75,9 @@ export default function App() {
   const [preset, setPresetState] = useState<PresetName>(shared.preset ?? (isPreset(stored) ? stored : 'manual_wheelchair'))
   const [origin, setOrigin] = useState<Place>(shared.origin ?? CIVIC_CENTER)
   const [destination, setDestination] = useState<Place>(shared.destination ?? SUGGESTIONS[1])
+  const [mode, setModeState] = useState<Mode>(shared.mode)
+  const [minutes, setMinutes] = useState(shared.minutes)
+  const [rawStations, setRawStations] = useState<Station[]>([])
 
   const [graph, setGraph] = useState<Graph | null>(null)
   const [graphError, setGraphError] = useState<string | null>(null)
@@ -99,16 +121,85 @@ export default function App() {
   const route = response?.routes.find((r) => r.kind === 'fits_profile') ?? null
   const inspected = useMemo(() => (graph && tapped ? inspect(graph, tapped, profile) : null), [graph, tapped, profile])
 
+  // ---- reach: everywhere you can get to from A in the time, within your limits ----
+  const reach = useMemo(() => {
+    if (!graph || mode !== 'reach') return null
+    try {
+      return reachFrom(graph, origin.point, profile, minutes * 60)
+    } catch {
+      return null
+    }
+  }, [graph, mode, origin.point, profile, minutes])
+
+  const stations: ReachStation[] = useMemo(() => {
+    if (!graph || !reach) return []
+    return rawStations
+      .filter((s) => distM([reach.origin.lon, reach.origin.lat], [s.point.lon, s.point.lat]) <= reach.radius_m)
+      .map((s) => {
+        const t = timeTo(graph, reach, s.point)
+        return { ...s, reached: t !== null, minutes: t === null ? null : Math.max(1, Math.round(t / 60)) }
+      })
+  }, [graph, reach, rawStations])
+
+  const verb = reachVerb(preset)
+
+  // ---- the ring and what's written around it ----
+  const ring: RingSpec | null = useMemo(() => {
+    if (mode === 'reach') return reach ? { center: origin.point, meters: reach.radius_m } : null
+    if (!route) return null
+    const pts: [number, number][] = [[origin.point.lon, origin.point.lat], [destination.point.lon, destination.point.lat]]
+    for (const seg of route.segments) for (const c of seg.coordinates) pts.push(c)
+    return tripRing(pts)
+  }, [mode, reach, route, origin.point, destination.point])
+
+  const ringLabels: RingLabels | null = useMemo(() => {
+    if (mode === 'reach') {
+      if (!reach) return null
+      const n = stations.filter((s) => s.reached).length
+      const pct = reach.nearby_m ? Math.round((reach.sidewalk_m / reach.nearby_m) * 100) : 0
+      return {
+        badge: String(minutes), before: `MAX ${verb.toUpperCase()}`,
+        after: `MIN · ${distance(reach.radius_m).toUpperCase()}`,
+        bottom: `● ${n} ${n === 1 ? 'STATION' : 'STATIONS'} · ${pct}% OF PATHS IN REACH`,
+      }
+    }
+    if (!route) return null
+    const s = route.summary
+    const ramps = s.steep_ramps + s.poor_ramps
+    const issues = [
+      ramps ? `■ ${ramps} RAMP${ramps > 1 ? 'S' : ''} TO WATCH` : '',
+      s.unknown_curbs ? `■ ${s.unknown_curbs} UNSURVEYED` : '',
+    ].filter(Boolean).join('  ')
+    return {
+      badge: String(Math.max(1, Math.round(s.duration_s / 60))),
+      before: route.fits_profile ? 'FITS YOU' : 'OVER YOUR LIMITS',
+      after: `MIN · ${distance(s.distance_m).toUpperCase()}`,
+      bottom: `UP ${s.max_uphill.toFixed(1)}% · DOWN ${s.max_downhill.toFixed(1)}%${issues ? `  ${issues}` : ''}`,
+    }
+  }, [mode, reach, route, minutes, verb, stations])
+
+  const knob: Knob | null = mode === 'reach' ? {
+    value: minutes, min: REACH_MIN, max: REACH_MAX, metersPerUnit: 60 * profile.speed_mps,
+    label: 'Minutes of travel', onChange: setMinutes,
+  } : null
+
   // ---- remember and share ----
   useEffect(() => { write('preset', preset) }, [preset])
   useEffect(() => {
     if (!onboarded || dragging) return
     const q = new URLSearchParams({ a: placeParam(origin), b: placeParam(destination), p: preset })
+    if (mode === 'reach') { q.set('m', 'reach'); q.set('t', String(minutes)) }
     history.replaceState(null, '', `${location.pathname}?${q}`)
-  }, [onboarded, dragging, origin, destination, preset])
+  }, [onboarded, dragging, origin, destination, preset, mode, minutes])
 
   // ---- actions ----
   const setPreset = (p: PresetName) => { setPresetState(p); refit() }
+  const setMode = (m: Mode) => { setModeState(m); setTapped(null); setSheet(null); refit() }
+  const routeTo = (s: Station) => {
+    setDestination({ name: s.name, point: s.point })
+    setModeState('route')
+    refit()
+  }
 
   function choose(which: 'origin' | 'destination', place: Place) {
     if (which === 'origin') setOrigin(place)
@@ -227,12 +318,14 @@ export default function App() {
   )
 
   const padding: Padding = mobile
-    ? { top: 130, right: 84, bottom: tapped ? 290 : 250, left: 36 }
+    ? { top: 130, right: 84, bottom: tapped ? 290 : 300, left: 36 }
     : { top: 70, right: 90, bottom: tapped ? 300 : 70, left: 70 }
 
   const map = (
-    <MapView graph={graph} profile={profile} slopeLayer={slopeLayer} route={route}
-      origin={origin.point} destination={destination.point} inspected={inspected} tapped={tapped} hover={hover}
+    <MapView graph={graph} profile={profile} slopeLayer={slopeLayer} route={route} showRoute={mode === 'route'}
+      origin={origin.point} destination={destination.point} showDestination={mode === 'route'}
+      inspected={inspected} tapped={tapped} hover={hover}
+      reach={reach} stations={stations} ring={ring} ringLabels={ringLabels} knob={knob} onStations={setRawStations}
       fitKey={`${fitN}`} flyTo={flyTo} padding={padding}
       onTap={(p) => { setTapped(p); setLegend(false); setProfileOpen(false) }}
       onDrag={onDrag} onDragEnd={onDragEnd} />
@@ -242,6 +335,22 @@ export default function App() {
     setFlyTo((f) => ({ coord, n: (f?.n ?? 0) + 1 }))
     if (mobile) setSheet(null)
   }
+
+  const modeSwitch = (
+    <div className="mode-seg brutal" role="radiogroup" aria-label="What to show">
+      <button role="radio" aria-checked={mode === 'route'} onClick={() => setMode('route')}>
+        <RouteIcon size={15} strokeWidth={2.5} aria-hidden="true" /> Route A to B
+      </button>
+      <button role="radio" aria-checked={mode === 'reach'} onClick={() => setMode('reach')}>
+        <CircleDot size={15} strokeWidth={2.5} aria-hidden="true" /> Reach from A
+      </button>
+    </div>
+  )
+
+  const reachPanel = (compact: boolean) => (
+    <ReachPanel reach={reach} minutes={minutes} onMinutes={setMinutes} verb={verb} origin={origin.name}
+      stations={stations} onRouteTo={routeTo} compact={compact} />
+  )
 
   const search = searching && (
     <PlaceSearch which={searching} onPick={(p) => choose(searching, p)} onClose={() => setSearching(null)} />
@@ -257,13 +366,20 @@ export default function App() {
         </div>
         <div className="controls">
           {profileOpen && <ProfilePanel preset={preset} onChange={(p) => { setPreset(p); setProfileOpen(false) }} onSetUpAgain={setUpAgain} />}
-          {!profileOpen && legend && <Legend profile={profile} />}
+          {!profileOpen && legend && <Legend profile={profile} mode={mode} />}
           <MapButtons legend={legend} slope={slopeLayer}
             onLegend={() => { setLegend(!legend); setProfileOpen(false) }} onSlope={() => setSlopeLayer(!slopeLayer)} onFit={refit}
             profile={{ preset, open: profileOpen, onToggle: () => { setProfileOpen(!profileOpen); setLegend(false) } }} />
         </div>
         <div className="m-bottom">
-          {inspectCard || status || (response && <TripSummary response={response} panel={sheet} onPanel={setSheet} />)}
+          {inspectCard || (
+            <div style={{ display: 'grid', gap: 10 }}>
+              {modeSwitch}
+              {mode === 'reach'
+                ? (graph ? reachPanel(true) : status)
+                : status || (response && <TripSummary response={response} panel={sheet} onPanel={setSheet} />)}
+            </div>
+          )}
         </div>
         {sheet && response && (
           <div className="scrim" onClick={() => setSheet(null)}>
@@ -298,6 +414,10 @@ export default function App() {
         <div className="side-scroll">
           <PlacesCard origin={origin.name} destination={destination.name} onEdit={setSearching} onSwap={swap} />
           <div className="section"><ProfileSegmented preset={preset} onChange={setPreset} /></div>
+          <div className="section">{modeSwitch}</div>
+          {mode === 'reach' ? (
+            <div className="section">{graph ? reachPanel(false) : status}</div>
+          ) : <>
           <div className="section">
             {status || (response && <TripSummary response={response} panel={tab} onPanel={setTab} asTabs />)}
           </div>
@@ -309,6 +429,7 @@ export default function App() {
                   onHover={setHover} onFocusStep={focusStep} showHeader={false} />}
             </div>
           )}
+          </>}
         </div>
         <footer className="side-foot">
           <span>Routed in your browser from OpenStreetMap, DataSF and USGS data.</span>
@@ -323,7 +444,7 @@ export default function App() {
         {map}
         {dragging && <div className="drag-hint brutal">Release to set the {pending.current?.which === 'origin' ? 'start' : 'destination'}</div>}
         <div className="controls">
-          {legend && <Legend profile={profile} />}
+          {legend && <Legend profile={profile} mode={mode} />}
           <MapButtons legend={legend} slope={slopeLayer} onLegend={() => setLegend(!legend)}
             onSlope={() => setSlopeLayer(!slopeLayer)} onFit={refit} />
         </div>

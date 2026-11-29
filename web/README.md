@@ -14,11 +14,25 @@ npm run dev                           # http://localhost:5173
 | File | What it does |
 | --- | --- |
 | `src/lib/graph.ts` | Unpacks the exported graph into typed arrays, with an adjacency list per node. |
-| `src/lib/routing.ts` | A port of `api/routing.py`: profile costs, Dijkstra, the closest-reachable fallback, segments, summary, turn-by-turn, tap to inspect and the slope layer. |
+| `src/lib/routing.ts` | A port of `api/routing.py`: profile costs, Dijkstra, the closest-reachable fallback, segments, summary, turn-by-turn, tap to inspect and the slope layer. Plus `reach`: a time-bounded search that clips edges where time runs out. |
 | `src/components/MapView.tsx` | MapLibre map: slope-colored route, curb markers, draggable A and B pins, the slope layer. |
 | `src/App.tsx` | Layout and state. Sidebar on desktop, full-screen map with floating cards on phones, like the iOS app. |
 
 Place search uses [Photon](https://photon.komoot.io) (OpenStreetMap). The basemap is [OpenFreeMap](https://openfreemap.org) Positron.
+
+## The ring
+
+The map is printed in two plates, like a risograph. The orange plate covers everything. A second map
+in a reversed paper style sits inside a circle and moves with the first, clipped to the ring
+(`src/components/MapView.tsx`, `src/lib/riso.ts`). The rim, the number badge and the curved labels are
+an SVG layer that follows the ring as you pan and zoom (`src/components/Ring.tsx`).
+
+- **Route:** the ring frames the trip. The badge is the minutes, and the rim reads the distance, the
+  steepest climb and drop, and the curbs to watch. Each step is a stop on the line.
+- **Reach:** the ring is centered on A and its size is the time. Drag the badge, use the slider or the
+  arrow keys. Ink marks every path you can get to in that time within your limits. Dotted paths are
+  ruled out by a hill, steps or a missing ramp. Stations inside turn black when you can reach them, and
+  the list routes you there in one click.
 
 ## What the web adds
 
