@@ -29,8 +29,9 @@ an SVG layer that follows the ring as you pan and zoom (`src/components/Ring.tsx
 
 - **Route:** the ring frames the trip. The badge is the minutes, and the rim reads the distance, the
   steepest climb and drop, and the curbs to watch. Each step is a stop on the line.
-- **Reach:** the ring is centered on A and its size is the time. Drag the badge, use the slider or the
-  arrow keys. Ink marks every path you can get to in that time within your limits. Dotted paths are
+- **Reach:** the ring is centered on A and its size is the time. Turn the badge like a dial: it follows
+  the pointer around the rim, and its distance from the center sets the minutes. The labels travel with it
+  and flip to stay upright. The slider and arrow keys work too. Ink marks every path you can get to in that time within your limits. Dotted paths are
   ruled out by a hill, steps or a missing ramp. Stations inside turn black when you can reach them, and
   the list routes you there in one click.
 
@@ -38,6 +39,7 @@ an SVG layer that follows the ring as you pan and zoom (`src/components/Ring.tsx
 
 - **Live re-routing.** Drag A or B and the route follows every frame.
 - **Chart to map.** Hover the slope profile or a direction step and the spot lights up on the map.
+- **A plan you can hide.** Collapse the sidebar (or press `[`) for a full-width map.
 - **Shareable routes.** The address bar always holds the current trip, so a link opens the same route.
 - **The whole slope layer at once.** No "zoom in" limit, since there's no server to protect.
 

@@ -692,3 +692,43 @@ a { color: inherit; }
 }
 .station-row:hover .station-go, .station-row:focus-visible .station-go { color: var(--brand); }
 .station-disc { width: 14px; height: 14px; border-radius: 50%; background: var(--riso-ink); border: 2.5px solid var(--riso-paper); box-shadow: 0 0 0 1.5px var(--riso-ink); }
+
+/* ---------- collapsible plan ---------- */
+
+.side { transition: margin-left 0.32s cubic-bezier(.3,.8,.3,1); }
+.app.collapsed .side { margin-left: calc(-1 * var(--side) - 2px); }
+.map-wrap { overflow: hidden; } /* the ring and its labels never draw over the plan */
+
+.side-peek {
+  position: absolute; z-index: 4; left: 14px; top: 14px;
+  display: flex; align-items: center; gap: 12px;
+  max-width: min(460px, calc(100% - 100px));
+  padding: 8px 8px 8px 14px;
+  animation: pop 0.22s cubic-bezier(.2,.9,.3,1.2);
+}
+.peek-text { font-size: 13.5px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app.collapsed .north { top: 74px; }
+
+/* ---------- stations on the map ---------- */
+
+.st-mark { position: relative; width: 18px; height: 18px; }
+.st-dot {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: var(--riso-paper); border: 2.5px solid var(--riso-ink);
+  transition: background-color 0.15s;
+}
+.st-mark.in .st-dot { background: var(--riso-ink); border-color: var(--riso-paper); box-shadow: 0 0 0 1.5px var(--riso-ink); }
+.st-mark.stamp .st-dot { animation: stamp 0.2s cubic-bezier(.2,.9,.3,1); }
+@keyframes stamp { from { transform: scale(2.2); } }
+.st-tag {
+  position: absolute; left: 24px; top: 50%; transform: translateY(-50%);
+  white-space: nowrap; pointer-events: none;
+  font-family: 'Anybody', var(--font); font-weight: 850; font-stretch: 92%; font-size: 12px; letter-spacing: 0.06em;
+  color: var(--riso-ink);
+  text-shadow: 0 0 3px var(--riso-paper), 0 0 3px var(--riso-paper), 0 0 3px var(--riso-paper), 0 0 2px var(--riso-paper);
+  opacity: 0; transition: opacity 0.15s;
+}
+.st-mark:hover .st-tag, .st-mark.near .st-tag { opacity: 1; }
+.st-mark:hover, .st-mark.near { z-index: 2; }
+
+.ring-band { fill: none; stroke-linecap: round; }

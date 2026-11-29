@@ -1,4 +1,4 @@
-import { Check, CircleDot, Link2, LoaderCircle, Route as RouteIcon, TriangleExclamationPoint, X } from 'lucide-react'
+import { Check, CircleDot, Link2, LoaderCircle, PanelLeftClose, PanelLeftOpen, Route as RouteIcon, TriangleExclamationPoint, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Wordmark } from './components/icons'
 import { MapView, type Padding, type RingSpec, type Station } from './components/MapView'
@@ -78,6 +78,8 @@ export default function App() {
   const [destination, setDestination] = useState<Place>(shared.destination ?? SUGGESTIONS[1])
   const [mode, setModeState] = useState<Mode>(shared.mode)
   const [minutes, setMinutes] = useState(shared.minutes)
+  const [ringDrag, setRingDrag] = useState<{ angle: number; meters: number } | null>(null)
+  const [collapsed, setCollapsed] = useState(() => read('collapsed') === '1')
 
   const [graph, setGraph] = useState<Graph | null>(null)
   const [graphError, setGraphError] = useState<string | null>(null)
@@ -160,7 +162,7 @@ export default function App() {
       return {
         badge: String(minutes), before: `MAX ${verb.toUpperCase()}`,
         after: `MIN · ${distance(reach.radius_m).toUpperCase()}`,
-        bottom: `● ${n} ${n === 1 ? 'STATION' : 'STATIONS'} · ${pct}% OF PATHS IN REACH`,
+        opposite: `● ${n} ${n === 1 ? 'STATION' : 'STATIONS'} · ${pct}% OF PATHS`,
       }
     }
     if (!route) return null
@@ -174,17 +176,34 @@ export default function App() {
       badge: String(Math.max(1, Math.round(s.duration_s / 60))),
       before: route.fits_profile ? 'FITS YOU' : 'OVER YOUR LIMITS',
       after: `MIN · ${distance(s.distance_m).toUpperCase()}`,
-      bottom: `UP ${s.max_uphill.toFixed(1)}% · DOWN ${s.max_downhill.toFixed(1)}%${issues ? `  ${issues}` : ''}`,
+      opposite: `UP ${s.max_uphill.toFixed(1)}% · DOWN ${s.max_downhill.toFixed(1)}%${issues ? `  ${issues}` : ''}`,
     }
   }, [mode, reach, route, minutes, verb, stations])
 
   const knob: Knob | null = mode === 'reach' ? {
     value: minutes, min: REACH_MIN, max: REACH_MAX, metersPerUnit: 60 * profile.speed_mps,
-    label: 'Minutes of travel', onChange: setMinutes,
+    label: 'Minutes of travel', onChange: setMinutes, onDrag: setRingDrag,
   } : null
 
   // ---- remember and share ----
   useEffect(() => { write('preset', preset) }, [preset])
+  useEffect(() => {
+    write('collapsed', collapsed ? '1' : null)
+    // recenter once the panel has slid away (or back), so the ring sits in the middle of the map
+    const t = setTimeout(refit, 380)
+    return () => clearTimeout(t)
+  }, [collapsed, refit])
+
+  // "[" hides or shows the plan, like a sidebar in a design tool
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '[' || e.metaKey || e.ctrlKey) return
+      if ((e.target as HTMLElement).closest('input, textarea, [contenteditable]')) return
+      setCollapsed((c) => !c)
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [])
   useEffect(() => {
     if (!onboarded || dragging) return
     const q = new URLSearchParams({ a: placeParam(origin), b: placeParam(destination), p: preset })
@@ -325,7 +344,7 @@ export default function App() {
     <MapView graph={graph} profile={profile} slopeLayer={slopeLayer} route={route} showRoute={mode === 'route'}
       origin={origin.point} destination={destination.point} showDestination={mode === 'route'}
       inspected={inspected} tapped={tapped} hover={hover}
-      reach={reach} stations={stations} ring={ring} ringLabels={ringLabels} knob={knob}
+      reach={reach} stations={stations} ring={ring} ringDrag={ringDrag} ringLabels={ringLabels} knob={knob}
       fitKey={`${fitN}`} flyTo={flyTo} padding={padding}
       onTap={(p) => { setTapped(p); setLegend(false); setProfileOpen(false) }}
       onDrag={onDrag} onDragEnd={onDragEnd} />
@@ -399,17 +418,23 @@ export default function App() {
 
   // ---- desktop: the plan on the left, the map gets the rest ----
   return (
-    <div className="app">
-      <aside className="side grid-paper" aria-label="Route planner">
+    <div className={`app ${collapsed ? 'collapsed' : ''}`}>
+      <aside className="side grid-paper" aria-label="Route planner" aria-hidden={collapsed} inert={collapsed}>
         <header className="side-head">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <Wordmark size={26} />
             <span className="area-chip" title="The area Even has data for">SF · Mission & SoMa</span>
           </div>
-          <button className="btn" style={{ minHeight: 34, padding: '0 10px', fontSize: 11 }} onClick={copyLink}
-            aria-label="Copy a link to this route">
-            {copied ? <><Check size={14} strokeWidth={3} /> Copied</> : <><Link2 size={14} strokeWidth={2.5} /> Share</>}
-          </button>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="btn" style={{ minHeight: 34, padding: '0 10px', fontSize: 11 }} onClick={copyLink}
+              aria-label="Copy a link to this route">
+              {copied ? <><Check size={14} strokeWidth={3} /> Copied</> : <><Link2 size={14} strokeWidth={2.5} /> Share</>}
+            </button>
+            <button className="btn icon" style={{ width: 34, minHeight: 34 }} onClick={() => setCollapsed(true)}
+              aria-label="Hide the plan" title="Hide the plan  [">
+              <PanelLeftClose size={16} strokeWidth={2.5} />
+            </button>
+          </div>
         </header>
         <div className="side-scroll">
           <PlacesCard origin={origin.name} destination={destination.name} onEdit={setSearching} onSwap={swap} />
@@ -442,6 +467,19 @@ export default function App() {
       </aside>
       <main className="map-wrap">
         {map}
+        {collapsed && (
+          <div className="side-peek brutal">
+            <Wordmark size={20} />
+            <span className="peek-text num">
+              {mode === 'reach' ? `Reach · ${minutes} min from ${origin.name}`
+                : route ? `${origin.name} → ${destination.name}` : 'Plan a route'}
+            </span>
+            <button className="btn icon" style={{ width: 34, minHeight: 34 }} onClick={() => setCollapsed(false)}
+              aria-label="Show the plan" title="Show the plan  [" autoFocus>
+              <PanelLeftOpen size={16} strokeWidth={2.5} />
+            </button>
+          </div>
+        )}
         {dragging && <div className="drag-hint brutal">Release to set the {pending.current?.which === 'origin' ? 'start' : 'destination'}</div>}
         <div className="controls">
           {legend && <Legend profile={profile} mode={mode} />}

@@ -34,6 +34,7 @@ const point = (coordinates: Coord, properties: Record<string, unknown> = {}): Fe
 export interface Padding { top: number; right: number; bottom: number; left: number }
 export interface RingSpec { center: Point; meters: number }
 export interface Station { name: string; point: Point; lines?: string }
+export type MapStation = Station & { reached: boolean; minutes: number | null }
 
 function el(className: string, html = '') {
   const d = document.createElement('div')
@@ -57,7 +58,7 @@ function east(p: Point, meters: number): [number, number] {
 
 /** Our layers: the same on both plates, so they read across the ring's edge. */
 function addDataLayers(m: maplibregl.Map) {
-  for (const id of ['network', 'route', 'gap', 'inspect', 'reach', 'reach-blocked', 'stops', 'reach-stations']) {
+  for (const id of ['network', 'route', 'gap', 'inspect', 'reach', 'reach-blocked', 'stops']) {
     m.addSource(id, { type: 'geojson', data: empty() })
   }
   const width = (base: number): maplibregl.ExpressionSpecification =>
@@ -103,13 +104,6 @@ function addDataLayers(m: maplibregl.Map) {
   add({ id: 'stops-cross', type: 'symbol', source: 'stops', filter: ['==', ['get', 'cross'], true],
     layout: { 'icon-image': 'stop-square', 'icon-size': ['interpolate', ['linear'], ['zoom'], 13, 0.6, 16, 1, 19, 1.6], 'icon-allow-overlap': true } })
 
-  // stations you can reach are stamped black
-  add({ id: 'reach-stations', type: 'circle', source: 'reach-stations',
-    paint: {
-      'circle-color': ['case', ['get', 'reached'], C.ink, C.paper], 'circle-stroke-color': ['case', ['get', 'reached'], C.paper, C.ink],
-      'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 5, 17, 9], 'circle-stroke-width': 2.5,
-    } })
-
   add({ id: 'inspect-casing', type: 'line', source: 'inspect', layout: { 'line-cap': 'round' },
     paint: { 'line-color': C.ink, 'line-width': 10 } })
   add({ id: 'inspect', type: 'line', source: 'inspect', layout: { 'line-cap': 'round' },
@@ -129,8 +123,10 @@ export function MapView(props: {
   tapped: Point | null
   hover: Coord | null
   reach: Reach | null
-  stations: (Station & { reached: boolean })[]
+  stations: MapStation[]
   ring: RingSpec | null
+  /** While the badge is being turned: where it sits, and the ring follows the pointer exactly. */
+  ringDrag: { angle: number; meters: number } | null
   ringLabels: RingLabels | null
   knob: Knob | null
   fitKey: string
@@ -147,7 +143,11 @@ export function MapView(props: {
   const ready = useRef<maplibregl.Map[]>([])
   const markers = useRef<{ a?: maplibregl.Marker; b?: maplibregl.Marker; tap?: maplibregl.Marker; gap?: maplibregl.Marker; hover?: maplibregl.Marker; curbs: maplibregl.Marker[] }>({ curbs: [] })
   const [tick, setTick] = useState(0) // bumps when a plate finishes loading, so data effects re-run
-  const [screen, setScreen] = useState<{ x: number; y: number; r: number; badgeAt: number } | null>(null)
+  const [screen, setScreen] = useState<{ x: number; y: number; r: number; angle: number } | null>(null)
+  const shown = useRef(0) // the ring's size on screen right now, in meters; eases toward the real one
+  const anim = useRef(0)
+  const lastAngle = useRef(40)
+  const stationMarks = useRef<{ s: MapStation; mk: maplibregl.Marker }[]>([])
   const latest = useRef(props)
   latest.current = props
 
@@ -166,7 +166,7 @@ export function MapView(props: {
       return
     }
     const c = m.project([r.center.lon, r.center.lat])
-    const e = m.project(east(r.center, r.meters))
+    const e = m.project(east(r.center, shown.current))
     const px = Math.hypot(e.x - c.x, e.y - c.y)
     plate.current.style.clipPath = `circle(${px}px at ${c.x}px ${c.y}px)`
     // put the badge where it won't sit on A or B
@@ -175,9 +175,22 @@ export function MapView(props: {
       .filter((p) => Math.hypot(p.x - c.x, p.y - c.y) > px * 0.6)
       .map((p) => (Math.atan2(p.x - c.x, -(p.y - c.y)) * 180) / Math.PI)
     const gap = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180)
-    const badgeAt = [40, -40, 65, -65].reduce((best, a) =>
-      Math.min(...pins.map((p) => gap(a, p)), 360) > Math.min(...pins.map((p) => gap(best, p)), 360) + 25 ? a : best, 40)
-    setScreen({ x: c.x, y: c.y, r: px, badgeAt })
+    const drag = latest.current.ringDrag
+    const angle = drag ? drag.angle : latest.current.knob ? lastAngle.current
+      : [40, -40, 65, -65].reduce((best, a) =>
+        Math.min(...pins.map((p) => gap(a, p)), 360) > Math.min(...pins.map((p) => gap(best, p)), 360) + 25 ? a : best, 40)
+    if (drag) lastAngle.current = drag.angle
+    setScreen({ x: c.x, y: c.y, r: px, angle })
+
+    // the station nearest the badge gets its name tag, like a stop you're about to take in
+    const [bx, by] = [c.x + px * Math.sin((angle * Math.PI) / 180), c.y - px * Math.cos((angle * Math.PI) / 180)]
+    let near: Element | null = null, nearD = 110
+    for (const { s, mk } of stationMarks.current) {
+      const p = m.project([s.point.lon, s.point.lat])
+      const d = Math.hypot(p.x - bx, p.y - by)
+      if (drag && d < nearD) { nearD = d; near = mk.getElement() }
+    }
+    for (const { mk } of stationMarks.current) mk.getElement().classList.toggle('near', mk.getElement() === near)
   }
 
   // ---- create once: the orange plate, and the paper plate inside it, clipped to the ring ----
@@ -216,6 +229,9 @@ export function MapView(props: {
     }
     o.on('move', sync)
     o.on('resize', () => { i.resize(); sync() })
+    // the sidebar can collapse, so watch the container, not just the window
+    const ro = new ResizeObserver(() => o.resize())
+    ro.observe(box.current!)
 
     const setup = (m: maplibregl.Map, ground: string) => {
       let done = false
@@ -259,8 +275,58 @@ export function MapView(props: {
     markers.current.a = a
     markers.current.b = b
 
-    return () => { i.remove(); o.remove(); outer.current = null; inner.current = null; ready.current = [] }
+    return () => { ro.disconnect(); i.remove(); o.remove(); outer.current = null; inner.current = null; ready.current = [] }
   }, [])
+
+  // ---- the ring grows and shrinks smoothly; while the badge is turned it follows the pointer exactly ----
+  useEffect(() => {
+    cancelAnimationFrame(anim.current)
+    const target = props.ringDrag?.meters ?? props.ring?.meters ?? 0
+    if (props.ringDrag) { shown.current = target; placeRing(); return }
+    const from = shown.current, t0 = performance.now()
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const dur = reduce ? 0 : 520
+    const step = (now: number) => {
+      const k = dur ? Math.min(1, (now - t0) / dur) : 1
+      const ease = 1 - Math.pow(1 - k, 3)
+      shown.current = from + (target - from) * ease
+      placeRing()
+      if (k < 1) anim.current = requestAnimationFrame(step)
+    }
+    anim.current = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(anim.current)
+  }, [props.ring, props.ringDrag])
+
+  // ---- stations: stamped black the moment you can reach them ----
+  useEffect(() => {
+    const o = outer.current
+    if (!o) return
+    const byName = new Map(stationMarks.current.map((x) => [x.s.name, x]))
+    const keep = new Set<string>()
+    for (const s of props.stations) {
+      keep.add(s.name)
+      const tag = `${s.name.toUpperCase()}${s.minutes !== null ? ` · ${s.minutes} MIN` : ''}`
+      let rec = byName.get(s.name)
+      if (!rec) {
+        const node = el('st-mark', `<span class="st-dot"></span><span class="st-tag"></span>`)
+        node.setAttribute('role', 'img')
+        rec = { s, mk: new maplibregl.Marker({ element: node }).setLngLat([s.point.lon, s.point.lat]).addTo(o) }
+        stationMarks.current.push(rec)
+      }
+      const node = rec.mk.getElement()
+      const was = node.classList.contains('in')
+      node.classList.toggle('in', s.reached)
+      if (s.reached && !was) { node.classList.remove('stamp'); void node.offsetWidth; node.classList.add('stamp') }
+      node.querySelector('.st-tag')!.textContent = tag
+      node.setAttribute('aria-label', s.reached ? `${s.name}, ${s.minutes} minutes away` : `${s.name}, out of reach`)
+      rec.s = s
+    }
+    stationMarks.current = stationMarks.current.filter((x) => {
+      if (keep.has(x.s.name)) return true
+      x.mk.remove()
+      return false
+    })
+  }, [props.stations])
 
   // ---- the ring. When it outgrows the view (say the minutes went up), ease out to fit it ----
   const fitRing = () => {
@@ -275,12 +341,11 @@ export function MapView(props: {
     })
   }
   useEffect(() => {
-    placeRing()
     const o = outer.current
-    if (!o || !props.ring) return
+    if (!o || !props.ring || props.ringDrag) return
     const t = setTimeout(() => {
       const r = latest.current.ring
-      if (!r) return
+      if (!r || latest.current.ringDrag) return
       const { width, height } = o.getContainer().getBoundingClientRect()
       const c = o.project([r.center.lon, r.center.lat])
       const px = Math.hypot(o.project(east(r.center, r.meters)).x - c.x, 0) || 0
@@ -288,7 +353,7 @@ export function MapView(props: {
       if (c.x - px < m || c.y - px < m || c.x + px > width - m || c.y + px > height - m) fitRing()
     }, 450)
     return () => clearTimeout(t)
-  }, [props.ring])
+  }, [props.ring, props.ringDrag])
 
   // ---- slope layer ----
   useEffect(() => {
@@ -300,9 +365,6 @@ export function MapView(props: {
     setData('reach', props.reach?.reached ?? empty())
     setData('reach-blocked', props.reach?.blocked ?? empty())
   }, [tick, props.reach])
-  useEffect(() => {
-    setData('reach-stations', fc(props.stations.map((s) => point([s.point.lon, s.point.lat], { reached: s.reached }))))
-  }, [tick, props.stations])
 
   // ---- route ----
   useEffect(() => {
@@ -389,7 +451,9 @@ export function MapView(props: {
     <>
       <div ref={box} className="map" aria-label="Map. Click a sidewalk to inspect it." role="application" />
       <div className="map-grain" aria-hidden="true" />
-      {screen && props.ringLabels && <Ring {...screen} labels={props.ringLabels} knob={props.knob} meters={props.ring?.meters ?? 0} />}
+      {screen && props.ringLabels && screen.r > 6 && (
+        <Ring {...screen} labels={props.ringLabels} knob={props.knob} meters={shown.current || (props.ring?.meters ?? 0)} />
+      )}
       <div className="north" aria-hidden="true" title="North is up">
         <svg width="34" height="40" viewBox="0 0 34 40"><path d="M17 1 31 22a15 15 0 1 1-28 0Z" fill={RISO.ink} /><text x="17" y="30" textAnchor="middle" fill={RISO.paper} fontSize="13" fontWeight="800" fontFamily="var(--font)">N</text></svg>
       </div>
