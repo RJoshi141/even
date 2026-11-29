@@ -1145,3 +1145,33 @@ button.pl-row:hover { box-shadow: inset 4px 0 0 var(--blue); }
 
 /* no blue edge on hovered rows */
 button.pl-row:hover { box-shadow: none; }
+
+/* ---------- explainers on hover ---------- */
+
+.tip { position: relative; cursor: help; outline: none; }
+.tip:focus-visible { outline: 2px solid var(--blue-lit, #7c9dff); outline-offset: 4px; }
+.tip-box {
+  position: absolute; z-index: 20; top: calc(100% + 10px); width: 250px;
+  padding: 10px 12px; background: var(--paper); color: var(--ink);
+  border: 2px solid var(--ink); box-shadow: var(--shadow-sm);
+  font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; line-height: 1.45; text-align: left;
+  white-space: normal; pointer-events: none;
+  opacity: 0; transform: translateY(-4px); transition: opacity 0.14s, transform 0.14s;
+}
+.tip-box.start { left: 0; }
+.tip-box.center { left: 50%; margin-left: -125px; }
+.tip-box.end { right: 0; }
+.tip:hover .tip-box, .tip:focus-visible .tip-box { opacity: 1; transform: none; transition-delay: 0.15s; }
+/* a little arrow pointing at what it explains */
+.tip-box::before {
+  content: ''; position: absolute; top: -7px; width: 10px; height: 10px;
+  background: var(--paper); border-left: 2px solid var(--ink); border-top: 2px solid var(--ink); transform: rotate(45deg);
+}
+.tip-box.start::before { left: 14px; }
+.tip-box.center::before { left: calc(50% - 5px); }
+.tip-box.end::before { right: 14px; }
+.sign-status.tip:hover i, .sign-bullet.tip:hover b { box-shadow: 0 0 0 2px #fff; }
+.sign { overflow: visible; }
+.sign-bullet .tip-box, .sign-status .tip-box {
+  font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--ink); line-height: 1.45;
+}

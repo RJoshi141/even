@@ -4,7 +4,7 @@
 //   the hills, why, steps the details, all in one scroll (no hidden tabs)
 
 import { ArrowUp, ArrowUpDown, ChevronDown, ChevronRight, CircleDot, Minus, Plus, Route as RouteIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { avoided, verdict, watchFor } from '../lib/copy'
 import { distance, duration } from '../lib/format'
 import { PRESET_COPY, PRESET_ORDER, PRESETS } from '../lib/presets'
@@ -134,13 +134,28 @@ function Journey(p: PlannerProps) {
 type Tone = 'ok' | 'mid' | 'bad'
 const slopeTone = (v: number, limit: number): Tone => (v > limit ? 'bad' : v < 3 ? 'ok' : 'mid')
 
-/** A round line bullet, the way transit signs mark a line. */
-function Bullet({ tone, value, label }: { tone: Tone | 'info' | 'ink'; value: string; label: React.ReactNode }) {
+/** A short explainer that opens on hover or keyboard focus. `side` keeps it inside the panel. */
+function Tip({ text, side = 'start', children, className = '' }: {
+  text: string; side?: 'start' | 'center' | 'end'; children: React.ReactNode; className?: string
+}) {
+  const id = useId()
   return (
-    <div className="sign-bullet">
+    <span className={`tip ${className}`} tabIndex={0} aria-describedby={id}>
+      {children}
+      <span className={`tip-box ${side}`} role="tooltip" id={id}>{text}</span>
+    </span>
+  )
+}
+
+/** A round line bullet, the way transit signs mark a line. */
+function Bullet({ tone, value, label, tip, side }: {
+  tone: Tone | 'info' | 'ink'; value: string; label: React.ReactNode; tip: string; side?: 'start' | 'center' | 'end'
+}) {
+  return (
+    <Tip text={tip} side={side} className="sign-bullet">
       <b className={tone}>{value}</b>
       <span>{label}</span>
-    </div>
+    </Tip>
   )
 }
 
@@ -174,7 +189,14 @@ function RouteAnswer(p: PlannerProps & { response: RouteResponse }) {
             <span className="sign-small">To</span>
             <strong>{p.destination}</strong>
           </div>
-          <span className={`sign-status ${status.tone}`}><i aria-hidden="true">{status.mark}</i>{status.text}</span>
+          <Tip side="end" className={`sign-status ${status.tone}`} text={
+            !route.reaches_destination
+              ? `Nothing within your limits reaches ${p.destination} all the way. This route takes you as close as it can, then shows how far is left.`
+              : route.fits_profile
+                ? 'Every slope on this route is within your limits, with no steps, and every curb has a ramp where you need one.'
+                : 'Even could not find a way that keeps to all your limits. The details below say which one this route breaks, and where.'}>
+            <i aria-hidden="true">{status.mark}</i>{status.text}
+          </Tip>
         </div>
         <div className="sign-time">
           {/* keyed by the answer, so it flips like a departure board when it changes */}
@@ -182,9 +204,12 @@ function RouteAnswer(p: PlannerProps & { response: RouteResponse }) {
           <span className="num">{distance(s.distance_m)} · {steps} {steps === 1 ? 'step' : 'steps'}</span>
         </div>
         <div className="sign-bullets">
-          <Bullet tone={slopeTone(s.max_uphill, lim.max_uphill)} value={s.max_uphill.toFixed(1)} label={<>Max<br />climb %</>} />
-          <Bullet tone={slopeTone(s.max_downhill, lim.max_downhill)} value={s.max_downhill.toFixed(1)} label={<>Max<br />drop %</>} />
-          <Bullet tone={s.steps && lim.avoid_steps ? 'bad' : 'ok'} value={String(s.steps)} label={<>Steps on<br />the way</>} />
+          <Bullet tone={slopeTone(s.max_uphill, lim.max_uphill)} value={s.max_uphill.toFixed(1)} label={<>Max<br />climb %</>}
+            tip={`The steepest uphill stretch on the route, as a grade: ${s.max_uphill.toFixed(1)} ft up for every 100 ft along. Your limit is ${lim.max_uphill}%. Green is under 3%, amber is within your limit, red is over it.`} />
+          <Bullet tone={slopeTone(s.max_downhill, lim.max_downhill)} value={s.max_downhill.toFixed(1)} label={<>Max<br />drop %</>} side="center"
+            tip={`The steepest downhill stretch, ${s.max_downhill.toFixed(1)}%. Downhill is scored on its own because steep descents are hard to control. Your limit is ${lim.max_downhill}%.`} />
+          <Bullet tone={s.steps && lim.avoid_steps ? 'bad' : 'ok'} value={String(s.steps)} label={<>Steps on<br />the way</>} side="end"
+            tip={s.steps ? `This route has ${s.steps} set${s.steps > 1 ? 's' : ''} of stairs or steps, because there was no step-free way within your limits.` : 'No stairs or steps anywhere on this route.'} />
         </div>
       </section>
 
@@ -236,7 +261,10 @@ function ReachAnswer(p: PlannerProps) {
             <span className="sign-small">From</span>
             <strong>{p.origin}</strong>
           </div>
-          <span className={`sign-status ${pct >= 75 ? 'ok' : pct >= 45 ? 'mid' : 'bad'}`}><i aria-hidden="true" className="num">{pct}</i>% in reach</span>
+          <Tip side="end" className={`sign-status ${pct >= 75 ? 'ok' : pct >= 45 ? 'mid' : 'bad'}`}
+            text={`Of all the sidewalks and crosswalks inside the ring, ${pct}% are ones you can get to in ${p.minutes} minutes within your limits. The ring is how far you'd get on flat, open ground. The rest is cut off by hills, steps or missing ramps, or the detour around them takes too long.`}>
+            <i aria-hidden="true" className="num">{pct}</i>% in reach
+          </Tip>
         </div>
         <div className="sign-time">
           <strong key={`${p.minutes}|${p.preset}`} className="num">{p.minutes} min</strong>
@@ -246,8 +274,10 @@ function ReachAnswer(p: PlannerProps) {
           onChange={(e) => p.onMinutes(Number(e.target.value))} aria-label="Minutes of travel"
           aria-valuetext={`${p.minutes} minutes`} style={{ '--fill': fill } as React.CSSProperties} />
         <div className="sign-bullets">
-          <Bullet tone="info" value={r ? String(Math.round(r.sidewalk_m / 1609.344)) : '–'} label={<>Miles of path<br />you can use</>} />
-          <Bullet tone="ink" value={String(reached.length)} label={<>{reached.length === 1 ? 'Station' : 'Stations'}<br />in reach</>} />
+          <Bullet tone="info" value={r ? String(Math.round(r.sidewalk_m / 1609.344)) : '–'} label={<>Miles of path<br />you can use</>}
+            tip={`The total length of sidewalk and crosswalk you can reach in ${p.minutes} minutes, the inked lines on the map. Sidewalks on both sides of a street count separately.`} />
+          <Bullet tone="ink" value={String(reached.length)} label={<>{reached.length === 1 ? 'Station' : 'Stations'}<br />in reach</>} side="end"
+            tip={`BART, Muni Metro and Caltrain stations you can get to within your limits in ${p.minutes} minutes. They turn black on the map. Pick one below to route there.`} />
         </div>
       </section>
 
