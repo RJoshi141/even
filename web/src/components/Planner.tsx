@@ -39,6 +39,7 @@ export interface PlannerProps {
   verb: string
   stations: ReachStation[]
   onRouteTo: (s: Station) => void
+  onHoverStation?: (name: string | null) => void
 }
 
 export function Planner(p: PlannerProps) {
@@ -314,7 +315,9 @@ function ReachAnswer(p: PlannerProps) {
           <ul className="station-list">
             {reached.map((s) => (
               <li key={s.name}>
-                <button className="station-row" onClick={() => p.onRouteTo(s)} aria-label={`Route to ${s.name}, ${s.minutes} minutes`}>
+                <button className="station-row" onClick={() => p.onRouteTo(s)} onMouseEnter={() => p.onHoverStation?.(s.name)} onMouseLeave={() => p.onHoverStation?.(null)}
+                  onFocus={() => p.onHoverStation?.(s.name)} onBlur={() => p.onHoverStation?.(null)}
+                  aria-label={`Route to ${s.name}, ${s.minutes} minutes`}>
                   <span className="station-disc" aria-hidden="true" />
                   <span className="station-name">{s.name}{s.lines && <small>{s.lines}</small>}</span>
                   <span className="station-time num">{s.minutes} min</span>

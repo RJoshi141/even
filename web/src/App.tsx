@@ -79,6 +79,7 @@ export default function App() {
   const [destination, setDestination] = useState<Place>(shared.destination ?? SUGGESTIONS[1])
   const [mode, setModeState] = useState<Mode>(shared.mode)
   const [minutes, setMinutes] = useState(shared.minutes)
+  const [hoverStation, setHoverStation] = useState<string | null>(null)
   const [ringDrag, setRingDrag] = useState<{ angle: number; meters: number } | null>(null)
   const [collapsed, setCollapsed] = useState(() => read('collapsed') === '1')
 
@@ -379,7 +380,7 @@ export default function App() {
     <MapView graph={graph} profile={profile} slopeLayer={slopeLayer} route={route} showRoute={mode === 'route'}
       origin={origin.point} destination={destination.point} showDestination={mode === 'route'}
       inspected={inspected} tapped={tapped} hover={hover}
-      reach={reach} stations={stations} ring={ring} ringDrag={ringDrag} ringLabels={ringLabels} knob={knob}
+      reach={reach} stations={stations} ring={ring} ringDrag={ringDrag} highlightStation={mode === 'reach' ? hoverStation : null} ringLabels={ringLabels} knob={knob}
       fitKey={`${fitN}`} flyTo={flyTo} padding={padding}
       onTap={(p) => { setTapped(p); setLegend(false); setProfileOpen(false) }}
       onDrag={onDrag} onDragEnd={onDragEnd} />
@@ -403,7 +404,7 @@ export default function App() {
 
   const reachPanel = (compact: boolean) => (
     <ReachPanel reach={reach} minutes={minutes} onMinutes={setMinutes} verb={verb} origin={origin.name}
-      stations={stations} onRouteTo={routeTo} compact={compact} />
+      stations={stations} onRouteTo={routeTo} compact={compact} onHoverStation={setHoverStation} />
   )
 
   const search = searching && (
@@ -475,7 +476,7 @@ export default function App() {
             backTo={backTo} onBack={goBack}
             onEdit={setSearching} onSwap={swap} preset={preset} onPreset={setPreset}
             status={mode === 'reach' ? (graph ? null : status) : status}
-            response={response} onHover={setHover} onFocusStep={focusStep}
+            response={response} onHover={setHover} onFocusStep={focusStep} onHoverStation={setHoverStation}
             reach={reach} minutes={minutes} onMinutes={setMinutes} verb={verb} stations={stations} onRouteTo={routeTo} />
         </div>
         <footer className="side-foot">

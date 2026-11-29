@@ -1191,3 +1191,14 @@ button.pl-row:hover { box-shadow: none; }
 .pl-line .back-btn:hover, .pl-line .back-btn:focus-visible { background: #fff; color: var(--ink); border-color: #fff; }
 .place-line .back-btn { margin-right: 6px; border-color: var(--ink); }
 .place-line .back-btn:hover { background: var(--ink); color: var(--paper); }
+
+/* a station hovered in the list: it grows, gets a blue halo that pulses, and shows its name */
+.st-mark.hl { z-index: 5; }
+.st-mark.hl .st-dot { transform: scale(1.35); background: var(--brand); border-color: #fff; box-shadow: 0 0 0 2.5px var(--riso-ink); transition: transform 0.15s; }
+.st-mark.hl::after {
+  content: ''; position: absolute; inset: -10px; border-radius: 50%;
+  border: 3px solid var(--brand); animation: st-halo 1.2s ease-out infinite; pointer-events: none;
+}
+@keyframes st-halo { from { transform: scale(0.5); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+.st-mark.hl .st-tag { opacity: 1; left: 30px; }
+.station-row:hover .station-disc, .station-row:focus-visible .station-disc { background: var(--brand); }

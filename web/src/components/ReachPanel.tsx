@@ -18,7 +18,7 @@ export function reachVerb(preset: string) {
 const gerund = (verb: string) => (verb === 'roll' ? 'rolling' : verb === 'stroll' ? 'strolling' : 'walking')
 
 /** How far you can get from A in a few minutes, within your limits. */
-export function ReachPanel({ reach, minutes, onMinutes, verb, origin, stations, onRouteTo, compact }: {
+export function ReachPanel({ reach, minutes, onMinutes, verb, origin, stations, onRouteTo, compact, onHoverStation }: {
   reach: Reach | null
   minutes: number
   onMinutes: (m: number) => void
@@ -27,6 +27,7 @@ export function ReachPanel({ reach, minutes, onMinutes, verb, origin, stations, 
   stations: ReachStation[]
   onRouteTo: (s: Station) => void
   compact?: boolean
+  onHoverStation?: (name: string | null) => void
 }) {
   const reached = stations.filter((s) => s.reached).sort((a, b) => (a.minutes ?? 0) - (b.minutes ?? 0))
   const pct = reach?.nearby_m ? Math.round((reach.sidewalk_m / reach.nearby_m) * 100) : 0
@@ -53,7 +54,8 @@ export function ReachPanel({ reach, minutes, onMinutes, verb, origin, stations, 
         {reached.length > 0 && (
           <div className="station-chips" aria-label="Stations within reach">
             {reached.map((s) => (
-              <button key={s.name} className="chip station-chip" onClick={() => onRouteTo(s)} aria-label={`Route to ${s.name}`}>
+              <button key={s.name} className="chip station-chip" onClick={() => onRouteTo(s)} onMouseEnter={() => onHoverStation?.(s.name)} onMouseLeave={() => onHoverStation?.(null)}
+                  onFocus={() => onHoverStation?.(s.name)} onBlur={() => onHoverStation?.(null)} aria-label={`Route to ${s.name}`}>
                 <i aria-hidden="true" />{s.name}<span className="muted">{s.minutes} min</span>
               </button>
             ))}
@@ -101,7 +103,8 @@ export function ReachPanel({ reach, minutes, onMinutes, verb, origin, stations, 
           <ul className="station-list">
             {reached.map((s) => (
               <li key={s.name}>
-                <button className="station-row" onClick={() => onRouteTo(s)} aria-label={`Route to ${s.name}, ${s.minutes} minutes`}>
+                <button className="station-row" onClick={() => onRouteTo(s)} onMouseEnter={() => onHoverStation?.(s.name)} onMouseLeave={() => onHoverStation?.(null)}
+                  onFocus={() => onHoverStation?.(s.name)} onBlur={() => onHoverStation?.(null)} aria-label={`Route to ${s.name}, ${s.minutes} minutes`}>
                   <span className="station-disc" aria-hidden="true" />
                   <span className="station-name">{s.name}{s.lines && <small>{s.lines}</small>}</span>
                   <span className="station-time num">{s.minutes} min</span>

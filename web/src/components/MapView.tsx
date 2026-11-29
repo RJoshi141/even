@@ -125,6 +125,7 @@ export function MapView(props: {
   hover: Coord | null
   reach: Reach | null
   stations: MapStation[]
+  highlightStation?: string | null // lit up while its row in the list is hovered
   ring: RingSpec | null
   /** While the badge is being turned: where it sits, and the ring follows the pointer exactly. */
   ringDrag: { angle: number; meters: number } | null
@@ -328,6 +329,18 @@ export function MapView(props: {
       return false
     })
   }, [props.stations])
+
+  // ---- a station hovered in the list lights up here, and comes into view if it's off screen ----
+  useEffect(() => {
+    const o = outer.current
+    for (const { s, mk } of stationMarks.current) {
+      const on = s.name === props.highlightStation
+      mk.getElement().classList.toggle('hl', on)
+      if (on && o && !o.getBounds().contains([s.point.lon, s.point.lat])) {
+        o.easeTo({ center: [s.point.lon, s.point.lat], duration: 500 })
+      }
+    }
+  }, [props.highlightStation, props.stations])
 
   // ---- the ring. When it outgrows the view (say the minutes went up), ease out to fit it ----
   const fitRing = () => {
