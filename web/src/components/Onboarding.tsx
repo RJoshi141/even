@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, ArrowUpRight, LocateFixed, MapPin, Mountain } from 'lucide-react'
+import { ArrowLeft, ArrowRight, LocateFixed, MapPin } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { PRESET_COPY, PRESET_ORDER, PRESETS } from '../lib/presets'
 import { COVERAGE, inCoverage } from '../lib/places'
@@ -348,34 +348,93 @@ function RingArt({ mode }: { mode: Mode }) {
   )
 }
 
-/** A hill, the straight shortcut over it, then the Even route drawing itself around. */
+/**
+ * The welcome picture: one clean plate, the way the app looks. An orange map, the paper ring, a hill
+ * the straight line runs over, and the Even route drawing itself around it. The badge lands last.
+ */
 function RouteArt() {
+  const ring = (r: number, from: number, to: number) => {
+    const p = (deg: number) => {
+      const a = (deg * Math.PI) / 180
+      return `${200 + r * Math.sin(a)} ${200 - r * Math.cos(a)}`
+    }
+    return `M${p(from)}A${r} ${r} 0 0 ${to > from ? 1 : 0} ${p(to)}`
+  }
   return (
-    <div className="art reveal" style={{ animationDelay: '0.25s' }} aria-hidden="true">
-      <div className="art-card brutal" style={{ position: 'relative' }}>
-        <StreetGrid />
-        <svg viewBox="0 0 400 300" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>
-          <ellipse cx="200" cy="140" rx="86" ry="74" fill="none" stroke="var(--riso-ink)" strokeWidth={2} strokeDasharray="1 5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-          <ellipse cx="200" cy="140" rx="56" ry="46" fill="none" stroke="var(--riso-ink)" strokeWidth={2} strokeDasharray="1 5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-          <path d="M184 150l16-26 16 26M196 150l12-18 10 18" fill="none" stroke="var(--riso-ink)" strokeWidth={4} strokeLinejoin="round" />
-          <line className="art-shortcut" x1="64" y1="228" x2="336" y2="72" stroke="var(--riso-ink)" strokeWidth={4} strokeLinecap="round" strokeDasharray="2 10" vectorEffect="non-scaling-stroke" />
-          <path className="art-route" d="M64 228H336V72" fill="none" stroke="var(--riso-paper)" strokeWidth={26} strokeLinecap="round" strokeLinejoin="round" pathLength={1} vectorEffect="non-scaling-stroke" />
-          <path className="art-route" d="M64 228H336V72" fill="none" stroke="var(--ink)" strokeWidth={13} strokeLinecap="round" strokeLinejoin="round" pathLength={1} vectorEffect="non-scaling-stroke" />
-          <path className="art-route" d="M64 228H336V72" fill="none" stroke="var(--easy)" strokeWidth={8} strokeLinecap="round" strokeLinejoin="round" pathLength={1} vectorEffect="non-scaling-stroke" />
-        </svg>
-        <span className="art-pin" style={{ left: '16%', top: '76%' }}><LetterPin letter="A" size={32} big /></span>
-        <span className="art-pin" style={{ left: '84%', top: '24%' }}><LetterPin letter="B" size={32} big /></span>
-      </div>
-      <div className="art-stat brutal">
-        <span className="shout" style={{ fontSize: 11 }}>Every block</span>
-        <strong>CHECKED</strong>
-        <span style={{ fontSize: 13 }}>for slope and curbs</span>
-      </div>
-      <div className="ob-chips">
-        <span className="tilt-chip brutal shout" style={{ transform: 'rotate(-2deg)' }}><ArrowUpRight size={13} strokeWidth={3} />Steep hills</span>
-        <span className="tilt-chip brutal shout" style={{ transform: 'rotate(1.5deg)' }}><PresetIcon preset="manual_wheelchair" size={14} />Curb ramps</span>
-        <span className="tilt-chip brutal shout" style={{ transform: 'rotate(-1deg)' }}><Mountain size={13} strokeWidth={3} />Stairs</span>
-      </div>
+    <div className="art welcome-art reveal" style={{ animationDelay: '0.2s' }} aria-hidden="true">
+      <svg viewBox="0 0 400 400" className="wa">
+        <defs>
+          <clipPath id="wa-in"><circle cx="200" cy="200" r="138" /></clipPath>
+          <pattern id="wa-dots" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <circle cx="2.5" cy="2.5" r="1" fill="var(--riso-paper)" />
+          </pattern>
+          <path id="wa-top" d={ring(150, -125, -59)} />
+          <path id="wa-right" d={ring(150, -31, 62)} />
+          <path id="wa-band-a" d={ring(156, -114, -64)} />
+          <path id="wa-band-b" d={ring(156, -27, 58)} />
+        </defs>
+
+        {/* the orange plate: paper streets, a halftone park */}
+        <rect width="400" height="400" fill="var(--riso)" />
+        <rect x="292" y="292" width="74" height="74" fill="url(#wa-dots)" />
+        <g stroke="var(--riso-paper)" strokeWidth="5">
+          {[54, 128, 200, 272, 346].map((v) => <line key={`v${v}`} x1={v} x2={v} y1="0" y2="400" />)}
+          {[54, 128, 200, 272, 346].map((v) => <line key={`h${v}`} y1={v} y2={v} x1="0" x2="400" />)}
+        </g>
+
+        {/* the paper plate inside the ring: orange streets, a hill drawn as contours */}
+        <g clipPath="url(#wa-in)" className="wa-paper">
+          <rect width="400" height="400" fill="var(--riso-paper)" />
+          <g stroke="var(--riso)" strokeWidth="1.6">
+            {[54, 128, 200, 272, 346].map((v) => <line key={`v${v}`} x1={v} x2={v} y1="0" y2="400" />)}
+            {[54, 128, 200, 272, 346].map((v) => <line key={`h${v}`} y1={v} y2={v} x1="0" x2="400" />)}
+          </g>
+          <g fill="none" stroke="var(--riso-ink)" strokeWidth="1.4" opacity="0.7">
+            <ellipse cx="200" cy="200" rx="56" ry="42" />
+            <ellipse cx="200" cy="200" rx="36" ry="26" />
+            <ellipse cx="200" cy="200" rx="16" ry="11" />
+          </g>
+          <text x="200" y="149" textAnchor="middle" className="wa-tag">18% HILL</text>
+          {/* the obvious way: straight over the top */}
+          <line className="art-shortcut" x1="128" y1="272" x2="272" y2="128" stroke="var(--riso-ink)" strokeWidth="3" strokeDasharray="1 8" strokeLinecap="round" />
+          {/* the Even way: around the hill, on the flat */}
+          <path className="art-route" d="M128 272H272V128" fill="none" stroke="var(--riso-ink)" strokeWidth="15" strokeLinecap="round" strokeLinejoin="round" pathLength={1} />
+          <path className="art-route" d="M128 272H272V128" fill="none" stroke="var(--easy)" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" pathLength={1} />
+          <rect className="wa-stop" x="194" y="266" width="12" height="12" fill="var(--riso-ink)" />
+          <circle className="wa-stop" cx="272" cy="272" r="6" fill="var(--riso-ink)" stroke="var(--riso-paper)" strokeWidth="2.5" />
+          <rect className="wa-stop" x="266" y="194" width="12" height="12" fill="var(--riso-ink)" />
+        </g>
+
+        <circle cx="200" cy="200" r="138" fill="none" stroke="var(--riso-ink)" strokeWidth="4" className="wa-rim" />
+
+        {/* words on the rim, with a clear band behind them */}
+        <g className="wa-words">
+          <use href="#wa-band-a" stroke="var(--riso)" strokeWidth="21" fill="none" />
+          <use href="#wa-band-b" stroke="var(--riso)" strokeWidth="21" fill="none" />
+          <text className="wa-rim-text"><textPath href="#wa-top" startOffset="50%" textAnchor="middle">FITS YOU</textPath></text>
+          <text className="wa-rim-text"><textPath href="#wa-right" startOffset="50%" textAnchor="middle">MIN · 0.4 MI</textPath></text>
+        </g>
+
+        {/* A and B */}
+        <g className="wa-pin" style={{ animationDelay: '0.35s' }}>
+          <circle cx="131" cy="275" r="15" fill="var(--riso-ink)" />
+          <circle cx="128" cy="272" r="15" fill="#fff" stroke="var(--riso-ink)" strokeWidth="2.5" />
+          <text x="128" y="278" textAnchor="middle" className="wa-letter">A</text>
+        </g>
+        <g className="wa-pin" style={{ animationDelay: '0.45s' }}>
+          <circle cx="275" cy="131" r="15" fill="var(--riso-ink)" />
+          <circle cx="272" cy="128" r="15" fill="var(--brand)" stroke="var(--riso-ink)" strokeWidth="2.5" />
+          <text x="272" y="134" textAnchor="middle" className="wa-letter" fill="#fff">B</text>
+        </g>
+
+        {/* the badge lands once the route has drawn */}
+        <g className="wa-badge" transform="translate(102 102)">
+          <circle r="31" fill="var(--riso-ink)" />
+          <circle r="26.5" fill="var(--riso-paper)" />
+          <circle r="23.5" fill="var(--riso-ink)" />
+          <text textAnchor="middle" dy="8" className="wa-badge-num">12</text>
+        </g>
+      </svg>
     </div>
   )
 }

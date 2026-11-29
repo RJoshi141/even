@@ -1002,3 +1002,32 @@ kbd { font-family: var(--font); font-weight: 800; font-size: 13px; height: 26px;
   }
   .ob-back { padding-top: 4px; }
 }
+
+/* ---------- welcome picture: one clean plate ---------- */
+
+.welcome-art { display: flex; justify-content: center; }
+.wa {
+  width: 100%; max-width: 460px; aspect-ratio: 1; display: block;
+  border: 2px solid var(--ink); box-shadow: var(--shadow-lg); background: var(--riso);
+}
+.wa-tag { font-family: 'Anybody', var(--font); font-weight: 850; font-size: 11px; letter-spacing: 0.12em; fill: var(--riso-ink); paint-order: stroke; stroke: var(--riso-paper); stroke-width: 4px; }
+.wa-rim-text { font-family: 'Anybody', var(--font); font-weight: 850; font-stretch: 90%; font-size: 17px; letter-spacing: 0.06em; fill: var(--riso-ink); }
+.wa-letter { font-family: var(--font); font-weight: 700; font-size: 15px; fill: var(--riso-ink); }
+.wa-badge-num { font-family: 'Anybody', var(--font); font-weight: 850; font-stretch: 112%; font-size: 24px; fill: var(--riso-paper); }
+
+.wa-paper { animation: wa-open 0.7s cubic-bezier(.2,.8,.3,1) 0.1s both; transform-box: view-box; transform-origin: 200px 200px; }
+.wa-rim { animation: wa-open 0.7s cubic-bezier(.2,.8,.3,1) 0.1s both; transform-box: view-box; transform-origin: 200px 200px; }
+@keyframes wa-open { from { transform: scale(0.2); opacity: 0; } }
+.wa-pin { animation: pop-in-svg 0.45s cubic-bezier(.3,1.5,.5,1) both; transform-box: fill-box; transform-origin: center; }
+@keyframes pop-in-svg { from { transform: scale(0.3); opacity: 0; } }
+.wa-stop { opacity: 0; animation: fade-in 0.2s ease 2.1s forwards; }
+@keyframes fade-in { to { opacity: 1; } }
+.wa-words { opacity: 0; animation: fade-in 0.4s ease 2.2s forwards; }
+.wa-badge { animation: badge-land 0.4s cubic-bezier(.2,.9,.3,1.3) 2.3s both; }
+@keyframes badge-land { from { opacity: 0; transform: translate(102px, 102px) scale(2); } to { transform: translate(102px, 102px) scale(1); } }
+.welcome-art .art-shortcut { animation: fade 0.4s ease 0.8s both; }
+.welcome-art .art-route { animation: draw 1.2s ease-in-out 1s forwards; }
+
+@media (max-width: 899px) {
+  .wa { max-width: 340px; }
+}
