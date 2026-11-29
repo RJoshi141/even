@@ -15,6 +15,8 @@ struct MapButtons: View {
             Rectangle().fill(Color.risoInk).frame(height: 2)
             button("viewfinder", "Fit on screen", on: false, action: onFit)
         }
+        .frame(width: 44)
+        .fixedSize()
         .brutal(fill: .risoPaper, shadow: 3)
     }
 

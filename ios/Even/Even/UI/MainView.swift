@@ -6,6 +6,7 @@ struct MainView: View {
     @State private var plan = Plan()
     @State private var controller = RisoMapController()
     @State private var editing: Plan.Which?
+    @State private var expanded = false
     @State private var details = false
     @State private var legend = false
     @State private var slope = false
@@ -21,18 +22,19 @@ struct MainView: View {
                          slopeLayer: slope)
 
                 VStack(spacing: 10) {
-                    JourneyCard(plan: plan, editing: $editing)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topH = $0 }
-                    HStack(alignment: .top) {
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 10) {
-                            MapButtons(legend: $legend.animation(.snappy), slope: $slope) { plan.refit() }
-                            if legend {
-                                LegendCard(profile: plan.profile, mode: plan.mode)
-                                    .transition(.scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
-                            }
+                    JourneyCard(plan: plan, editing: $editing, expanded: $expanded)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if !expanded { topH = $0 } }
+                    // map buttons down the right edge; the legend opens beside them
+                    HStack(alignment: .top, spacing: 10) {
+                        Spacer(minLength: 0)
+                        if legend {
+                            LegendCard(profile: plan.profile, mode: plan.mode)
+                                .transition(.scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
                         }
+                        MapButtons(legend: $legend.animation(.snappy), slope: $slope) { plan.refit() }
                     }
+                    .opacity(expanded ? 0 : 1)
+                    .allowsHitTesting(!expanded)
                     Spacer(minLength: 0)
                     bottom
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomH = $0 }
@@ -51,6 +53,8 @@ struct MainView: View {
         }
         .sheet(isPresented: $details) { DetailsSheet(plan: plan) }
         .onChange(of: plan.mode) { legend = false }
+        .onChange(of: plan.tapped == nil) { expanded = false }
+        .onChange(of: editing == nil) { if editing == nil { expanded = false } }
         .animation(.snappy, value: plan.inspected != nil)
         .sensoryFeedback(.impact(weight: .light), trigger: plan.minutes)
         .preferredColorScheme(.light)

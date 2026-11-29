@@ -1,59 +1,122 @@
 import SwiftUI
 
-/// The question, read like a sentence: FROM · TO (or IN) · AS. Dark, with folder tabs for Route and Reach.
+/// The question, read like a sentence: FROM · TO (or IN) · AS.
+/// On the map it folds down to one line so the map gets the room; tap it to change anything.
 struct JourneyCard: View {
     let plan: Plan
     @Binding var editing: Plan.Which?
+    @Binding var expanded: Bool
     @State private var picking = false
+    @Namespace private var ns
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            tabs
-            VStack(spacing: 0) {
+        VStack(spacing: 0) {
+            header
+            if expanded {
                 VStack(spacing: 0) {
-                    row(.origin)
                     divider
-                    if plan.mode == .route { row(.destination) } else { minutesRow }
+                    VStack(spacing: 0) {
+                        row(.origin)
+                        divider
+                        if plan.mode == .route { row(.destination) } else { minutesRow }
+                    }
+                    .overlay(alignment: .trailing) { if plan.mode == .route { swapButton } }
+                    divider
+                    asRow
+                    if picking { presetStrip.transition(.opacity.combined(with: .move(edge: .top))) }
                 }
-                .overlay(alignment: .trailing) { if plan.mode == .route { swapButton } }
-                divider
-                asRow
-                if picking { presetTiles.transition(.opacity.combined(with: .move(edge: .top))) }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            } else {
+                summary.transition(.opacity)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 4)
-            .background(Color.darkPanel, in: UnevenRoundedRectangle(bottomLeadingRadius: 14, bottomTrailingRadius: 14, topTrailingRadius: 14))
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(Color.darkPanel, in: RoundedRectangle(cornerRadius: 18))
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
         .environment(\.colorScheme, .dark)
+        .animation(.snappy(duration: 0.28), value: expanded)
         .animation(.snappy(duration: 0.25), value: picking)
         .animation(.snappy(duration: 0.25), value: plan.mode)
+        .onChange(of: expanded) { if !expanded { picking = false } }
     }
 
-    // MARK: tabs
+    // MARK: top line: the mode switch, and fold or how you get around
 
-    private var tabs: some View {
-        HStack(spacing: 4) {
-            tab(.route, "Route", "point.topleft.down.to.point.bottomright.curvepath")
-            tab(.reach, "Reach", "circle.dotted.circle")
+    private var header: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 2) {
+                segment(.route, "Route", "point.topleft.down.to.point.bottomright.curvepath")
+                segment(.reach, "Reach", "circle.dotted.circle")
+            }
+            .padding(3)
+            .background(Color.darkRaised, in: Capsule())
+            Spacer(minLength: 0)
+            if expanded {
+                Button { expanded = false } label: {
+                    Image(systemName: "chevron.up").font(.system(size: 14, weight: .heavy)).foregroundStyle(.white)
+                        .frame(width: 36, height: 36).background(Color.darkRaised, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Done")
+            } else {
+                Button { picking = true; expanded = true } label: {
+                    MovingPresetIcon(preset: plan.preset, size: 22, active: true).foregroundStyle(.white)
+                        .frame(width: 36, height: 36).background(Color.darkRaised, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("As \(plan.preset.label). Change how you get around")
+            }
         }
     }
 
-    private func tab(_ m: Plan.Mode, _ title: String, _ icon: String) -> some View {
+    private func segment(_ m: Plan.Mode, _ title: String, _ icon: String) -> some View {
         let on = plan.mode == m
         return Button { plan.setMode(m) } label: {
             Label(title, systemImage: icon)
-                .font(.even(.subheadline, .bold))
+                .font(.even(.footnote, .bold))
                 .foregroundStyle(on ? Color.white : Color.darkMute)
-                .padding(.horizontal, 14).padding(.vertical, 9)
-                .background(on ? Color.darkPanel : Color.darkPanel.opacity(0.55),
-                            in: UnevenRoundedRectangle(topLeadingRadius: 10, topTrailingRadius: 10))
-                .overlay(alignment: .top) { if on { Rectangle().fill(Color.blueLit).frame(height: 3).padding(.horizontal, 10) } }
+                .padding(.horizontal, 12).frame(height: 30)
+                .background {
+                    if on { Capsule().fill(Color.brand).matchedGeometryEffect(id: "seg", in: ns) }
+                }
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? [.isSelected, .isHeader] : .isHeader)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    // MARK: rows
+    // MARK: folded: the whole question on one line
+
+    private var summary: some View {
+        Button { expanded = true } label: {
+            HStack(spacing: 8) {
+                LetterPin(letter: "A", size: 22)
+                Text(plan.origin.name).lineLimit(1).layoutPriority(1)
+                if plan.mode == .route {
+                    Image(systemName: "arrow.right").font(.system(size: 11, weight: .heavy)).foregroundStyle(Color.darkMute)
+                    LetterPin(letter: "B", size: 22)
+                    Text(plan.destination.name).lineLimit(1).layoutPriority(1)
+                } else {
+                    Text("· \(plan.minutes) min").foregroundStyle(Color.blueLit).monospacedDigit().fixedSize()
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down").font(.system(size: 12, weight: .heavy)).foregroundStyle(Color.darkMute)
+            }
+            .font(.even(.subheadline, .semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 4)
+            .padding(.top, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(plan.mode == .route
+                            ? "From \(plan.origin.name) to \(plan.destination.name), as \(plan.preset.label). Change"
+                            : "From \(plan.origin.name), \(plan.minutes) minutes, as \(plan.preset.label). Change")
+    }
+
+    // MARK: open: every part of the question
 
     private var divider: some View { Rectangle().fill(Color.darkLine).frame(height: 1) }
 
@@ -89,7 +152,7 @@ struct JourneyCard: View {
             }
             if plan.mode == .route { Color.clear.frame(width: 34) }   // room for the swap button
         }
-        .frame(minHeight: 52)
+        .frame(minHeight: 48)
     }
 
     private var minutesRow: some View {
@@ -107,7 +170,7 @@ struct JourneyCard: View {
             Spacer()
         }
         .buttonStyle(StepperButton())
-        .frame(minHeight: 52)
+        .frame(minHeight: 48)
         .animation(.snappy, value: plan.minutes)
     }
 
@@ -126,30 +189,28 @@ struct JourneyCard: View {
                 Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold))
                     .foregroundStyle(Color.darkMute).rotationEffect(.degrees(picking ? 180 : 0))
             }
-            .frame(minHeight: 56).contentShape(Rectangle())
+            .frame(minHeight: 52).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("As \(plan.preset.label). Change how you get around")
         .accessibilityValue(picking ? "Expanded" : "Collapsed")
     }
 
-    private var presetTiles: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+    /// four small tiles in one row, so picking doesn't push the map off screen
+    private var presetStrip: some View {
+        HStack(spacing: 6) {
             ForEach(Preset.allCases) { preset in
                 let on = preset == plan.preset
                 Button {
                     plan.setPreset(preset)
                     picking = false
                 } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        MovingPresetIcon(preset: preset, size: 28, active: on)
-                        Text(preset.shortLabel).font(.even(.subheadline, .bold))
-                        Text(preset.blurb).font(.even(.caption2)).foregroundStyle(on ? .white.opacity(0.85) : Color.darkMute)
-                            .lineLimit(2).multilineTextAlignment(.leading)
+                    VStack(spacing: 5) {
+                        MovingPresetIcon(preset: preset, size: 24, active: on)
+                        Text(preset.shortLabel).font(.even(.caption2, .bold)).lineLimit(1).minimumScaleFactor(0.8)
                     }
                     .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
-                    .padding(10)
+                    .frame(maxWidth: .infinity, minHeight: 62)
                     .background(on ? Color.brand : Color.darkRaised, in: RoundedRectangle(cornerRadius: 10))
                 }
                 .buttonStyle(.plain)
@@ -157,7 +218,7 @@ struct JourneyCard: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .padding(.bottom, 12)
+        .padding(.bottom, 4)
     }
 
     private var swapButton: some View {

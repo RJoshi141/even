@@ -148,8 +148,22 @@ final class RisoMapController: NSObject, MLNMapViewDelegate {
 
     // MARK: camera
 
+    private var pendingFit: (points: [[Double]], padding: UIEdgeInsets)?
+
     func fit(_ points: [[Double]], padding: UIEdgeInsets) {
-        guard !points.isEmpty, outer.bounds.width > 0 else { return }
+        guard !points.isEmpty else { return }
+        // not laid out yet: do it on the first frame instead
+        guard outer.bounds.width > 0 else { pendingFit = (points, padding); return }
+        let b = outer.bounds
+        var padding = padding
+        // the cards can't take so much room that nothing is left for the map
+        func squeeze(_ a: inout CGFloat, _ c: inout CGFloat, _ total: CGFloat, keep: CGFloat) {
+            let over = a + c - (total - keep)
+            guard over > 0, a + c > 0 else { return }
+            let k = max(0, 1 - over / (a + c)); a *= k; c *= k
+        }
+        squeeze(&padding.top, &padding.bottom, b.height, keep: 180)
+        squeeze(&padding.left, &padding.right, b.width, keep: 180)
         let lons = points.map { $0[0] }, lats = points.map { $0[1] }
         let bounds = MLNCoordinateBounds(sw: .init(latitude: lats.min()!, longitude: lons.min()!),
                                          ne: .init(latitude: lats.max()!, longitude: lons.max()!))
@@ -181,9 +195,14 @@ final class RisoMapController: NSObject, MLNMapViewDelegate {
     @objc private func frame(_ link: CADisplayLink) {
         if !didInitialFit, outer.bounds.width > 0 {
             didInitialFit = true
-            let (s, w, n, e) = (37.748, -122.43, 37.795, -122.39)
-            outer.setVisibleCoordinateBounds(MLNCoordinateBounds(sw: .init(latitude: s, longitude: w), ne: .init(latitude: n, longitude: e)),
-                                             animated: false)
+            if let f = pendingFit {
+                pendingFit = nil
+                fit(f.points, padding: f.padding)
+            } else {
+                let (s, w, n, e) = (37.748, -122.43, 37.795, -122.39)
+                outer.setVisibleCoordinateBounds(MLNCoordinateBounds(sw: .init(latitude: s, longitude: w), ne: .init(latitude: n, longitude: e)),
+                                                 animated: false)
+            }
         }
         var changed = false
         let c = outer.centerCoordinate, z = outer.zoomLevel
