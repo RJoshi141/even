@@ -5,8 +5,9 @@ import { MapView, type Padding, type RingSpec, type Station } from './components
 import { REACH_MAX, REACH_MIN, ReachPanel, reachVerb, type ReachStation } from './components/ReachPanel'
 import type { Knob, RingLabels } from './components/Ring'
 import { Onboarding } from './components/Onboarding'
-import { InspectCard, Legend, MapButtons, PlacesCard, ProfilePanel, ProfileSegmented } from './components/Panels'
+import { InspectCard, Legend, MapButtons, PlacesCard, ProfilePanel } from './components/Panels'
 import { PlaceSearch } from './components/PlaceSearch'
+import { Planner } from './components/Planner'
 import { Directions, TripInfo, TripSummary, type Panel } from './components/TripPanels'
 import { loadGraph, type Graph } from './lib/graph'
 import { distance } from './lib/format'
@@ -86,7 +87,6 @@ export default function App() {
 
   const [searching, setSearching] = useState<'origin' | 'destination' | null>(null)
   const [tapped, setTapped] = useState<Point | null>(null)
-  const [tab, setTab] = useState<Panel>('info')
   const [sheet, setSheet] = useState<Panel | null>(null)
   const [legend, setLegend] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
@@ -437,24 +437,11 @@ export default function App() {
           </div>
         </header>
         <div className="side-scroll">
-          <PlacesCard origin={origin.name} destination={destination.name} onEdit={setSearching} onSwap={swap} />
-          <div className="section"><ProfileSegmented preset={preset} onChange={setPreset} /></div>
-          <div className="section">{modeSwitch}</div>
-          {mode === 'reach' ? (
-            <div className="section">{graph ? reachPanel(false) : status}</div>
-          ) : <>
-          <div className="section">
-            {status || (response && <TripSummary response={response} panel={tab} onPanel={setTab} asTabs />)}
-          </div>
-          {response && (
-            <div className="section" role="tabpanel" aria-label={tab === 'info' ? 'Trip info' : 'Directions'}>
-              {tab === 'info'
-                ? <TripInfo response={response} origin={origin.name} destination={destination.name} onHover={setHover} showHeader={false} />
-                : <Directions response={response} origin={origin.name} destination={destination.name}
-                  onHover={setHover} onFocusStep={focusStep} showHeader={false} />}
-            </div>
-          )}
-          </>}
+          <Planner mode={mode} onMode={setMode} origin={origin.name} destination={destination.name}
+            onEdit={setSearching} onSwap={swap} preset={preset} onPreset={setPreset}
+            status={mode === 'reach' ? (graph ? null : status) : status}
+            response={response} onHover={setHover} onFocusStep={focusStep}
+            reach={reach} minutes={minutes} onMinutes={setMinutes} verb={verb} stations={stations} onRouteTo={routeTo} />
         </div>
         <footer className="side-foot">
           <span>Routed in your browser from OpenStreetMap, DataSF and USGS data.</span>
