@@ -7,6 +7,17 @@ import type { Feature, FeatureCollection, Geometry } from 'geojson'
 import type { Graph } from '../lib/graph'
 import { COVERAGE } from '../lib/places'
 import { addRisoPatterns, ensureRisoImage, RISO, risoStyle } from '../lib/riso'
+import { PEACH, prettyStyle, type MapLook } from '../lib/pretty'
+import { SHIFT, shiftLayer, shiftStyle } from '../lib/zoomshift'
+
+const styleFor = (look: MapLook, plate: 'ground' | 'paper') => {
+  const st = look === 'pretty' ? prettyStyle(plate) : risoStyle(plate)
+  // the paper plate is drawn a zoom closer at twice the size (see zoomshift.ts)
+  return plate === 'paper' ? shiftStyle(st) : st
+}
+const SCALE = 2 ** SHIFT
+const groundFor = (look: MapLook, plate: 'ground' | 'paper') =>
+  look === 'pretty' ? PEACH.bg : plate === 'ground' ? RISO.orange : RISO.paper
 import { networkGeoJSON, type Reach } from '../lib/routing'
 import type { Coord, InspectResponse, Point, Profile, Route } from '../lib/types'
 import { Ring, type RingLabels, type Knob } from './Ring'
@@ -57,7 +68,9 @@ function east(p: Point, meters: number): [number, number] {
 }
 
 /** Our layers: the same on both plates, so they read across the ring's edge. */
-function addDataLayers(m: maplibregl.Map) {
+function addDataLayers(m: maplibregl.Map, look: MapLook, shifted = false) {
+  // on the colourful map the streets are already ink, so what you can reach is drawn in blue
+  const reachInk = look === 'pretty' ? '#1D4ED8' : C.ink
   ensureRisoImage(m, 'stop-square')
   for (const id of ['network', 'route', 'gap', 'inspect', 'reach', 'reach-blocked', 'stops']) {
     m.addSource(id, { type: 'geojson', data: empty() })
@@ -66,7 +79,7 @@ function addDataLayers(m: maplibregl.Map) {
     ['interpolate', ['exponential', 1.6], ['zoom'], 13, base * 0.45, 16, base, 19, base * 2.4]
   // under the map labels, so street names stay readable
   const below = m.getLayer('street-names') ? 'street-names' : undefined
-  const add = (layer: maplibregl.AddLayerObject) => m.addLayer(layer, below)
+  const add = (layer: maplibregl.AddLayerObject) => m.addLayer(shifted ? shiftLayer(layer) : layer, below)
 
   // slope layer, with a paper edge so the colors read on orange
   add({ id: 'network-paper', type: 'line', source: 'network', layout: { 'line-cap': 'round', 'line-join': 'round' },
@@ -79,9 +92,11 @@ function addDataLayers(m: maplibregl.Map) {
 
   // reach: everywhere you can get to, in ink; what your limits rule out, dotted
   add({ id: 'reach-blocked', type: 'line', source: 'reach-blocked', layout: { 'line-cap': 'round' },
-    paint: { 'line-color': C.ink, 'line-width': width(2), 'line-dasharray': [0.2, 1.6], 'line-opacity': 0.75 } })
+    paint: { 'line-color': reachInk, 'line-width': width(2), 'line-dasharray': [0.2, 1.6], 'line-opacity': 0.75 } })
+  if (look === 'pretty') add({ id: 'reach-paper', type: 'line', source: 'reach', layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': '#ffffff', 'line-width': width(5) } })
   add({ id: 'reach', type: 'line', source: 'reach', layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': C.ink, 'line-width': width(2.4) } })
+    paint: { 'line-color': reachInk, 'line-width': width(2.4) } })
 
   add({ id: 'gap-paper', type: 'line', source: 'gap', layout: { 'line-cap': 'round' },
     paint: { 'line-color': C.paper, 'line-width': 7 } })
@@ -134,6 +149,8 @@ export function MapView(props: {
   fitKey: string
   flyTo: { coord: Coord; n: number } | null
   padding: Padding
+  /** which basemap: prettymaps colours, or the two-ink riso print */
+  look: MapLook
   onTap: (p: Point) => void
   onDrag: (which: 'origin' | 'destination', p: Point) => void
   onDragEnd: (which: 'origin' | 'destination', p: Point) => void
@@ -170,7 +187,7 @@ export function MapView(props: {
     const c = m.project([r.center.lon, r.center.lat])
     const e = m.project(east(r.center, shown.current))
     const px = Math.hypot(e.x - c.x, e.y - c.y)
-    plate.current.style.clipPath = `circle(${px}px at ${c.x}px ${c.y}px)`
+    plate.current.style.clipPath = `circle(${px * SCALE}px at ${c.x * SCALE}px ${c.y * SCALE}px)`
     // put the badge where it won't sit on A or B
     const pins = [latest.current.origin, ...(latest.current.showDestination ? [latest.current.destination] : [])]
       .map((p) => m.project([p.lon, p.lat]))
@@ -200,7 +217,7 @@ export function MapView(props: {
     const [w, s, e, n] = COVERAGE.bbox
     const o = new maplibregl.Map({
       container: box.current!,
-      style: risoStyle('ground'),
+      style: styleFor(latest.current.look, 'ground'),
       bounds: [[w, s], [e, n]],
       maxBounds: [[w - 0.06, s - 0.05], [e + 0.06, n + 0.05]],
       attributionControl: { compact: true },
@@ -219,14 +236,16 @@ export function MapView(props: {
     o.getCanvasContainer().insertBefore(div, o.getCanvas().nextSibling)
     plate.current = div
     const i = new maplibregl.Map({
-      container: div, style: risoStyle('paper'), interactive: false, attributionControl: false,
-      center: o.getCenter(), zoom: o.getZoom(),
+      container: div, style: styleFor(latest.current.look, 'paper'), interactive: false, attributionControl: false,
+      center: o.getCenter(), zoom: o.getZoom() + SHIFT, pixelRatio: Math.max(1, window.devicePixelRatio) / SCALE,
     })
     addRisoPatterns(i)
     inner.current = i
 
     const sync = () => {
-      i.jumpTo({ center: o.getCenter(), zoom: o.getZoom(), bearing: o.getBearing(), pitch: o.getPitch(), padding: o.getPadding() })
+      const pd = o.getPadding()
+      i.jumpTo({ center: o.getCenter(), zoom: o.getZoom() + SHIFT, bearing: o.getBearing(), pitch: o.getPitch(),
+        padding: { top: (pd.top ?? 0) * SCALE, bottom: (pd.bottom ?? 0) * SCALE, left: (pd.left ?? 0) * SCALE, right: (pd.right ?? 0) * SCALE } })
       placeRing()
     }
     o.on('move', sync)
@@ -235,25 +254,26 @@ export function MapView(props: {
     const ro = new ResizeObserver(() => o.resize())
     ro.observe(box.current!)
 
-    const setup = (m: maplibregl.Map, ground: string) => {
+    const setup = (m: maplibregl.Map, plateName: 'ground' | 'paper') => {
       let done = false
       const go = () => {
         if (done) return
         done = true
-        addDataLayers(m)
+        addDataLayers(m, latest.current.look, plateName === 'paper')
         ready.current.push(m)
         setTick((t) => t + 1)
       }
       m.on('error', (ev) => {
+        if (import.meta.env.DEV) console.warn('map error', ev.error?.message)
         if (!done && /style|fetch|Failed/i.test(String(ev.error?.message ?? ''))) {
-          m.setStyle(fallback(ground))
+          m.setStyle(fallback(groundFor(latest.current.look, plateName)))
           m.once('style.load', go)
         }
       })
       m.on('load', go)
     }
-    setup(o, RISO.orange)
-    setup(i, RISO.paper)
+    setup(o, 'ground')
+    setup(i, 'paper')
 
     o.on('click', (ev) => {
       if ((ev.originalEvent.target as HTMLElement).closest('.maplibregl-marker')) return
@@ -279,6 +299,26 @@ export function MapView(props: {
 
     return () => { ro.disconnect(); i.remove(); o.remove(); outer.current = null; inner.current = null; ready.current = [] }
   }, [])
+
+  // the band behind the ring's words, and the colour behind the tiles, follow the basemap
+  useEffect(() => {
+    const host = box.current?.parentElement
+    host?.style.setProperty('--ring-band', props.look === 'pretty' ? PEACH.bg : RISO.orange)
+    if (box.current) box.current.style.background = groundFor(props.look, 'ground')
+  }, [props.look])
+
+  // ---- switching the basemap: restyle both plates, then put our layers and data back ----
+  const firstLook = useRef(props.look)
+  useEffect(() => {
+    if (props.look === firstLook.current) return
+    firstLook.current = props.look
+    const pairs: [maplibregl.Map | null, 'ground' | 'paper'][] = [[outer.current, 'ground'], [inner.current, 'paper']]
+    for (const [m, which] of pairs) {
+      if (!m) continue
+      m.once('style.load', () => { addDataLayers(m, props.look, which === 'paper'); setTick((t) => t + 1) })
+      m.setStyle(styleFor(props.look, which), { diff: false })
+    }
+  }, [props.look])
 
   // ---- the ring grows and shrinks smoothly; while the badge is turned it follows the pointer exactly ----
   useEffect(() => {

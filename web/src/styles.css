@@ -595,7 +595,8 @@ a { color: inherit; }
 /* ---------- the paper ring ---------- */
 
 /* the second plate: paper with orange streets, clipped to the ring */
-.plate-paper { position: absolute; inset: 0; pointer-events: none; }
+/* drawn a zoom closer at twice the size, then halved: see lib/zoomshift.ts */
+.plate-paper { position: absolute; left: 0; top: 0; width: 200%; height: 200%; transform: scale(0.5); transform-origin: 0 0; pointer-events: none; }
 .plate-paper .maplibregl-canvas { outline: none; }
 
 .ring { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: visible; }

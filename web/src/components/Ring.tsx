@@ -115,7 +115,7 @@ export function Ring({ x, y, r, angle, labels, knob, meters }: {
       {/* clear bands, then the rim, then the words */}
       {labelsOn.map((l) => (
         <path key={l.key} d={bandArc(x, y, textR + (l.small ? size * 0.75 : size) * 0.38, l.mid, l.span + degFor(size))}
-          className="ring-band" strokeWidth={(l.small ? size * 0.75 : size) * 1.7} stroke={RISO.orange} />
+          className="ring-band" strokeWidth={(l.small ? size * 0.75 : size) * 1.7} style={{ stroke: "var(--ring-band, " + RISO.orange + ")" }} />
       ))}
       <circle cx={x} cy={y} r={r} className="ring-rim" />
       {labelsOn.map((l) => (

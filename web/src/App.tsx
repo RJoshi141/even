@@ -6,6 +6,7 @@ import { REACH_MAX, REACH_MIN, reachVerb, type ReachStation } from './components
 import type { Knob, RingLabels } from './components/Ring'
 import { Onboarding } from './components/Onboarding'
 import { InspectCard, Legend, MapButtons } from './components/Panels'
+import type { MapLook } from './lib/pretty'
 import { PlaceSearch } from './components/PlaceSearch'
 import { Journey, Planner, ReachAnswer, RouteAnswer } from './components/Planner'
 import type { Panel } from './components/TripPanels'
@@ -92,6 +93,9 @@ export default function App() {
   const [legend, setLegend] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [slopeLayer, setSlopeLayer] = useState(false)
+  // the basemap: prettymaps colours by default, the two-ink riso print as the alternative
+  const [look, setLook] = useState<MapLook>(() => (read('look') === 'riso' ? 'riso' : 'pretty'))
+  const toggleLook = () => { const next = look === 'pretty' ? 'riso' : 'pretty'; setLook(next); write('look', next) }
   const [hover, setHover] = useState<Coord | null>(null)
   const [flyTo, setFlyTo] = useState<{ coord: Coord; n: number } | null>(null)
   const [fitN, setFitN] = useState(0)
@@ -377,7 +381,7 @@ export default function App() {
     : { top: 70, right: 90, bottom: tapped ? 300 : 70, left: 70 }
 
   const map = (
-    <MapView graph={graph} profile={profile} slopeLayer={slopeLayer} route={route} showRoute={mode === 'route'}
+    <MapView graph={graph} profile={profile} slopeLayer={slopeLayer} look={look} route={route} showRoute={mode === 'route'}
       origin={origin.point} destination={destination.point} showDestination={mode === 'route'}
       inspected={inspected} tapped={tapped} hover={hover}
       reach={reach} stations={stations} ring={ring} ringDrag={ringDrag} highlightStation={mode === 'reach' ? hoverStation : null} ringLabels={ringLabels} knob={knob}
@@ -418,9 +422,9 @@ export default function App() {
           <Journey {...planProps} />
         </div>
         <div className="controls">
-          {legend && <Legend profile={profile} mode={mode} />}
+          {legend && <Legend look={look} profile={profile} mode={mode} />}
           <MapButtons legend={legend} slope={slopeLayer}
-            onLegend={() => setLegend(!legend)} onSlope={() => setSlopeLayer(!slopeLayer)} onFit={refit} />
+            onLegend={() => setLegend(!legend)} onSlope={() => setSlopeLayer(!slopeLayer)} onFit={refit} look={look} onLook={toggleLook} />
         </div>
         <div className="m-bottom pl">
           {inspectCard || (reachReady
@@ -503,9 +507,9 @@ export default function App() {
         )}
         {dragging && <div className="drag-hint brutal">Release to set the {pending.current?.which === 'origin' ? 'start' : 'destination'}</div>}
         <div className="controls">
-          {legend && <Legend profile={profile} mode={mode} />}
+          {legend && <Legend look={look} profile={profile} mode={mode} />}
           <MapButtons legend={legend} slope={slopeLayer} onLegend={() => setLegend(!legend)}
-            onSlope={() => setSlopeLayer(!slopeLayer)} onFit={refit} />
+            onSlope={() => setSlopeLayer(!slopeLayer)} onFit={refit} look={look} onLook={toggleLook} />
         </div>
         {inspectCard && <div className="float-bottom">{inspectCard}</div>}
       </main>

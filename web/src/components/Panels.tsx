@@ -1,4 +1,4 @@
-import { ArrowUpDown, Check, Layers, List, RotateCcw, Scan, X } from 'lucide-react'
+import { ArrowUpDown, Check, Layers, List, Palette, RotateCcw, Scan, X } from 'lucide-react'
 import { PRESET_COPY, PRESET_ORDER, PRESETS } from '../lib/presets'
 import { distance, percent } from '../lib/format'
 import type { InspectResponse, PresetName, Profile } from '../lib/types'
@@ -96,7 +96,8 @@ export function ProfilePanel({ preset, onChange, onSetUpAgain }: {
 
 // ---------- legend ----------
 
-export function Legend({ profile, mode = 'route' }: { profile: Profile; mode?: 'route' | 'reach' }) {
+export function Legend({ profile, mode = 'route', look = 'pretty' }: { profile: Profile; mode?: 'route' | 'reach'; look?: 'pretty' | 'riso' }) {
+  const reachInk = look === 'pretty' ? '#1D4ED8' : 'var(--riso-ink)'
   const limit = Math.min(profile.max_uphill, profile.max_downhill)
   const row = (sw: React.ReactNode, t: string, d: string) => (
     <div className="legend-row"><span className="sw">{sw}</span><span><span className="t" style={{ display: 'block' }}>{t}</span><span className="d">{d}</span></span></div>
@@ -108,8 +109,8 @@ export function Legend({ profile, mode = 'route' }: { profile: Profile; mode?: '
     <div className="legend brutal" role="region" aria-label="Map legend">
       {mode === 'reach' ? <>
         <span className="label">Reach</span>
-        {row(<span className="line-sw" style={{ background: 'var(--riso-ink)', height: 4 }} />, 'You can get here', 'In the time, within your limits')}
-        {row(<span style={{ width: 24, height: 4, background: 'radial-gradient(circle, var(--riso-ink) 1.3px, transparent 1.5px) 0 50% / 5px 4px repeat-x' }} />, 'Ruled out', 'A hill, steps or no curb ramp')}
+        {row(<span className="line-sw" style={{ background: reachInk, height: 4 }} />, 'You can get here', 'In the time, within your limits')}
+        {row(<span style={{ width: 24, height: 4, background: `radial-gradient(circle, ${reachInk} 1.3px, transparent 1.5px) 0 50% / 5px 4px repeat-x` }} />, 'Ruled out', 'A hill, steps or no curb ramp')}
         {row(disc('var(--riso-ink)', 'var(--riso-paper)'), 'Station within reach', 'Click it in the list to route there')}
         {row(disc('var(--riso-paper)', 'var(--riso-ink)'), 'Station out of reach', 'Needs more time, or a detour')}
       </> : <>
@@ -133,12 +134,14 @@ export function Legend({ profile, mode = 'route' }: { profile: Profile; mode?: '
 
 // ---------- map buttons ----------
 
-export function MapButtons({ legend, slope, onLegend, onSlope, onFit, profile }: {
+export function MapButtons({ legend, slope, onLegend, onSlope, onFit, profile, look, onLook }: {
   legend: boolean
   slope: boolean
   onLegend: () => void
   onSlope: () => void
   onFit: () => void
+  look?: 'pretty' | 'riso'
+  onLook?: () => void
   profile?: { preset: PresetName; open: boolean; onToggle: () => void }
 }) {
   return (
@@ -158,6 +161,13 @@ export function MapButtons({ legend, slope, onLegend, onSlope, onFit, profile }:
       <button className="control" onClick={onFit} aria-label="Fit route on screen" title="Fit route on screen">
         <Scan size={20} />
       </button>
+      {onLook && (
+        <button className="control" onClick={onLook} aria-pressed={look === 'riso'}
+          aria-label={look === 'pretty' ? 'Map style: colour. Switch to the two-ink print' : 'Map style: two-ink print. Switch to colour'}
+          title={look === 'pretty' ? 'Switch to the two-ink print' : 'Switch to the colour map'}>
+          <Palette size={20} />
+        </button>
+      )}
     </div>
   )
 }

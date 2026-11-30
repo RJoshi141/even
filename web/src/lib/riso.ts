@@ -148,7 +148,7 @@ function tile(size: number, draw: (c: CanvasRenderingContext2D, s: number) => vo
   return { image: c.getImageData(0, 0, size * ratio, size * ratio), ratio }
 }
 
-const PATTERNS: Record<string, () => ReturnType<typeof tile>> = {
+export const PATTERNS: Record<string, () => ReturnType<typeof tile>> = {
   // paper halftone on orange, on a 45° screen
   'riso-dots': () => tile(6, (c, s) => {
     c.fillStyle = RISO.orange
