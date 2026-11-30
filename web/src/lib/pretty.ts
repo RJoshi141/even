@@ -18,9 +18,13 @@ export interface Palette {
   grassDots?: string
   wood: string
   street: string
+  /** a dark ground: labels and the ring's ink flip to light */
+  dark?: boolean
+  /** light ink for labels on a dark map */
+  text?: string
 }
 
-export const PALETTES: Record<'peach' | 'auburn' | 'citrus', Palette> = {
+export const PALETTES: Record<'peach' | 'auburn' | 'citrus' | 'midnight', Palette> = {
   peach: {
     name: 'Peach', bg: '#F2F4CB', buildings: ['#FFC857', '#E9724C', '#C5283D'], edge: '#2F3737',
     water: '#A1E3FF', waterEdge: '#85C9E6', waterDots: '#2F3737', grass: '#D0F1BF', wood: '#64B96A', street: '#2F3737',
@@ -33,12 +37,18 @@ export const PALETTES: Record<'peach' | 'auburn' | 'citrus', Palette> = {
     name: 'Citrus', bg: '#EAE2B7', buildings: ['#FFFF3F', '#F4D58D', '#F5CB5C'], edge: '#2F3737',
     water: '#007F5F', waterEdge: '#2F3737', grass: '#55A630', grassDots: '#80B918', wood: '#80B918', street: '#FFFFFF',
   },
+  // not from prettymaps: a dark editor theme, near-black ground with the bright syntax colours
+  midnight: {
+    name: 'Midnight', bg: '#0D0E12', buildings: ['#5B8CFF', '#F5B13D', '#A78BFA', '#3FC1B0', '#E5566B'], edge: '#0D0E12',
+    water: '#0F2A3D', waterEdge: '#1E4A6B', waterDots: '#2C6A94', grass: '#14322A', wood: '#1B4536', street: '#2B2F3A',
+    dark: true, text: '#C9CED9',
+  },
 }
 
 export type PaletteId = keyof typeof PALETTES
 /** the basemap: one of the prettymaps palettes, or the two-ink riso print */
 export type MapLook = PaletteId | 'riso'
-export const LOOKS: MapLook[] = ['peach', 'auburn', 'citrus'] // the riso print stays in the code, not in the picker
+export const LOOKS: MapLook[] = ['peach', 'auburn', 'citrus', 'midnight'] // the riso print stays in the code, not in the picker
 export const isLook = (v: unknown): v is MapLook => LOOKS.includes(v as MapLook)
 
 /** Mixes a hex colour toward another: t = 0 keeps it, 1 is all `to`. */
@@ -70,14 +80,17 @@ export function prettyStyle(plate: 'ground' | 'paper' = 'ground', pal: PaletteId
   const street = c(P.street)
   // each building takes one of the three colours, picked from its OpenStreetMap id. Outside the
   // ring they share one washed tone (and there, zoomed out, the tiles merge buildings anyway)
+  const n = P.buildings.length
+  const pick: (string | number)[] = []
+  P.buildings.slice(0, -1).forEach((col, k) => pick.push(k, col))
   const buildingColor: Expr | string = inside
-    ? ['match', ['%', ['floor', ['/', ['to-number', ['id'], 0], 10]], 3], 0, P.buildings[0], 1, P.buildings[1], P.buildings[2]]
-    : c(P.buildings[1])
+    ? ['match', ['%', ['floor', ['/', ['to-number', ['id'], 0], 10]], n], ...pick, P.buildings[n - 1]] as unknown as Expr
+    : P.dark ? '#1E2029' : c(P.buildings[1]) // outside, dark: plain charcoal blocks
   const grassPaint = P.grassDots ? { 'fill-pattern': `pretty-grass-${pal}${faint}` } : { 'fill-color': c(P.grass) }
   // labels read on the streets: pale letters on dark streets, dark letters when the streets are white
   const lightStreets = light(P.street)
-  const nameColor = lightStreets ? P.edge : P.bg
-  const nameHalo = lightStreets ? P.bg : street
+  const nameColor = P.dark ? P.text! : lightStreets ? P.edge : P.bg
+  const nameHalo = P.dark ? P.bg : lightStreets ? P.bg : street
   const street$ = (id: string, filter: Expr, k: number, extra: Record<string, unknown> = {}) => ({
     id, type: 'line', source: 'omt', 'source-layer': 'transportation',
     filter: ['all', lines('LineString'), filter, notTunnel],
@@ -140,10 +153,10 @@ export function prettyStyle(plate: 'ground' | 'paper' = 'ground', pal: PaletteId
           'text-field': ['upcase', ['get', 'name']], 'text-font': BOLD, 'text-letter-spacing': 0.18,
           'text-size': ['interpolate', ['linear'], ['zoom'], 12, 10, 16, 13], 'text-max-width': 8,
         },
-        paint: { 'text-color': P.edge, 'text-halo-color': P.bg, 'text-halo-width': 2.4, 'text-opacity': inside ? 1 : 0.6 } },
+        paint: { 'text-color': P.dark ? P.text! : P.edge, 'text-halo-color': P.bg, 'text-halo-width': 2.4, 'text-opacity': inside ? 1 : 0.6 } },
       { id: 'stations', type: 'circle', source: 'omt', 'source-layer': 'poi', minzoom: 13, filter: STATION_FILTER,
         paint: {
-          'circle-color': '#ffffff', 'circle-stroke-color': P.edge,
+          'circle-color': P.dark ? P.bg : '#ffffff', 'circle-stroke-color': P.dark ? P.text! : P.edge,
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 3, 17, 6],
           'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 17, 2.5],
         } },

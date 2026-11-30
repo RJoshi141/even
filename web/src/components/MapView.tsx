@@ -70,7 +70,10 @@ function east(p: Point, meters: number): [number, number] {
 /** Our layers: the same on both plates, so they read across the ring's edge. */
 function addDataLayers(m: maplibregl.Map, look: MapLook, shifted = false) {
   // on the colourful map the streets are already ink, so what you can reach is drawn in blue
-  const reachInk = look !== 'riso' ? '#1D4ED8' : C.ink
+  const pal = look === 'riso' ? null : PALETTES[look]
+  // a dark map: light edges where the paper map has ink ones
+  const darkMap = !!pal?.dark
+  const reachInk = !pal ? C.ink : darkMap ? '#7C9DFF' : '#1D4ED8'
   ensureRisoImage(m, 'stop-square')
   for (const id of ['network', 'route', 'gap', 'inspect', 'reach', 'reach-blocked', 'stops']) {
     m.addSource(id, { type: 'geojson', data: empty() })
@@ -93,8 +96,8 @@ function addDataLayers(m: maplibregl.Map, look: MapLook, shifted = false) {
   // reach: everywhere you can get to, in ink; what your limits rule out, dotted
   add({ id: 'reach-blocked', type: 'line', source: 'reach-blocked', layout: { 'line-cap': 'round' },
     paint: { 'line-color': reachInk, 'line-width': width(2), 'line-dasharray': [0.2, 1.6], 'line-opacity': 0.75 } })
-  if (look !== 'riso') add({ id: 'reach-paper', type: 'line', source: 'reach', layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': '#ffffff', 'line-width': width(5) } })
+  if (pal) add({ id: 'reach-paper', type: 'line', source: 'reach', layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': darkMap ? pal.bg : '#ffffff', 'line-width': width(5) } })
   add({ id: 'reach', type: 'line', source: 'reach', layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': reachInk, 'line-width': width(2.4) } })
 
@@ -106,9 +109,9 @@ function addDataLayers(m: maplibregl.Map, look: MapLook, shifted = false) {
   // the route is printed on a strip of paper, then an ink casing, the slope colors, and white
   // dashes over anything above your limits: readable without relying on color
   add({ id: 'route-paper', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': C.paper, 'line-width': width(30) } })
+    paint: { 'line-color': darkMap ? pal!.bg : C.paper, 'line-width': width(30) } })
   add({ id: 'route-casing', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': C.ink, 'line-width': width(13) } })
+    paint: { 'line-color': darkMap ? '#E8EAF0' : C.ink, 'line-width': width(13) } })
   add({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': ['match', ['get', 'slope'], 'easy', C.easy, 'moderate', C.moderate, C.over], 'line-width': width(8) } })
   add({ id: 'route-over', type: 'line', source: 'route', filter: ['==', ['get', 'slope'], 'over'], layout: { 'line-cap': 'round' },
@@ -304,6 +307,10 @@ export function MapView(props: {
   useEffect(() => {
     const host = box.current?.parentElement
     host?.style.setProperty('--ring-band', props.look !== 'riso' ? PALETTES[props.look].bg : RISO.orange)
+    // on a dark map the ring's rim, words and badge flip to light ink
+    const pal = props.look === 'riso' ? null : PALETTES[props.look]
+    host?.style.setProperty('--riso-ink', pal?.dark ? '#E8EAF0' : '')
+    host?.style.setProperty('--riso-paper', pal?.dark ? pal.bg : '')
     if (box.current) box.current.style.background = groundFor(props.look, 'ground')
   }, [props.look])
 
