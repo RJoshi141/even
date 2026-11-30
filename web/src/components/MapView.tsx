@@ -7,17 +7,17 @@ import type { Feature, FeatureCollection, Geometry } from 'geojson'
 import type { Graph } from '../lib/graph'
 import { COVERAGE } from '../lib/places'
 import { addRisoPatterns, ensureRisoImage, RISO, risoStyle } from '../lib/riso'
-import { PEACH, prettyStyle, type MapLook } from '../lib/pretty'
+import { PALETTES, prettyStyle, type MapLook } from '../lib/pretty'
 import { SHIFT, shiftLayer, shiftStyle } from '../lib/zoomshift'
 
 const styleFor = (look: MapLook, plate: 'ground' | 'paper') => {
-  const st = look === 'pretty' ? prettyStyle(plate) : risoStyle(plate)
+  const st = look === 'riso' ? risoStyle(plate) : prettyStyle(plate, look)
   // the paper plate is drawn a zoom closer at twice the size (see zoomshift.ts)
   return plate === 'paper' ? shiftStyle(st) : st
 }
 const SCALE = 2 ** SHIFT
 const groundFor = (look: MapLook, plate: 'ground' | 'paper') =>
-  look === 'pretty' ? PEACH.bg : plate === 'ground' ? RISO.orange : RISO.paper
+  look !== 'riso' ? PALETTES[look].bg : plate === 'ground' ? RISO.orange : RISO.paper
 import { networkGeoJSON, type Reach } from '../lib/routing'
 import type { Coord, InspectResponse, Point, Profile, Route } from '../lib/types'
 import { Ring, type RingLabels, type Knob } from './Ring'
@@ -70,7 +70,7 @@ function east(p: Point, meters: number): [number, number] {
 /** Our layers: the same on both plates, so they read across the ring's edge. */
 function addDataLayers(m: maplibregl.Map, look: MapLook, shifted = false) {
   // on the colourful map the streets are already ink, so what you can reach is drawn in blue
-  const reachInk = look === 'pretty' ? '#1D4ED8' : C.ink
+  const reachInk = look !== 'riso' ? '#1D4ED8' : C.ink
   ensureRisoImage(m, 'stop-square')
   for (const id of ['network', 'route', 'gap', 'inspect', 'reach', 'reach-blocked', 'stops']) {
     m.addSource(id, { type: 'geojson', data: empty() })
@@ -93,7 +93,7 @@ function addDataLayers(m: maplibregl.Map, look: MapLook, shifted = false) {
   // reach: everywhere you can get to, in ink; what your limits rule out, dotted
   add({ id: 'reach-blocked', type: 'line', source: 'reach-blocked', layout: { 'line-cap': 'round' },
     paint: { 'line-color': reachInk, 'line-width': width(2), 'line-dasharray': [0.2, 1.6], 'line-opacity': 0.75 } })
-  if (look === 'pretty') add({ id: 'reach-paper', type: 'line', source: 'reach', layout: { 'line-cap': 'round', 'line-join': 'round' },
+  if (look !== 'riso') add({ id: 'reach-paper', type: 'line', source: 'reach', layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': '#ffffff', 'line-width': width(5) } })
   add({ id: 'reach', type: 'line', source: 'reach', layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': reachInk, 'line-width': width(2.4) } })
@@ -303,7 +303,7 @@ export function MapView(props: {
   // the band behind the ring's words, and the colour behind the tiles, follow the basemap
   useEffect(() => {
     const host = box.current?.parentElement
-    host?.style.setProperty('--ring-band', props.look === 'pretty' ? PEACH.bg : RISO.orange)
+    host?.style.setProperty('--ring-band', props.look !== 'riso' ? PALETTES[props.look].bg : RISO.orange)
     if (box.current) box.current.style.background = groundFor(props.look, 'ground')
   }, [props.look])
 

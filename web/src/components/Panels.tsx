@@ -1,4 +1,6 @@
 import { ArrowUpDown, Check, Layers, List, Palette, RotateCcw, Scan, X } from 'lucide-react'
+import { useState } from 'react'
+import { LOOKS, PALETTES, type MapLook } from '../lib/pretty'
 import { PRESET_COPY, PRESET_ORDER, PRESETS } from '../lib/presets'
 import { distance, percent } from '../lib/format'
 import type { InspectResponse, PresetName, Profile } from '../lib/types'
@@ -96,8 +98,8 @@ export function ProfilePanel({ preset, onChange, onSetUpAgain }: {
 
 // ---------- legend ----------
 
-export function Legend({ profile, mode = 'route', look = 'pretty' }: { profile: Profile; mode?: 'route' | 'reach'; look?: 'pretty' | 'riso' }) {
-  const reachInk = look === 'pretty' ? '#1D4ED8' : 'var(--riso-ink)'
+export function Legend({ profile, mode = 'route', look = 'peach' }: { profile: Profile; mode?: 'route' | 'reach'; look?: MapLook }) {
+  const reachInk = look !== 'riso' ? '#1D4ED8' : 'var(--riso-ink)'
   const limit = Math.min(profile.max_uphill, profile.max_downhill)
   const row = (sw: React.ReactNode, t: string, d: string) => (
     <div className="legend-row"><span className="sw">{sw}</span><span><span className="t" style={{ display: 'block' }}>{t}</span><span className="d">{d}</span></span></div>
@@ -140,10 +142,11 @@ export function MapButtons({ legend, slope, onLegend, onSlope, onFit, profile, l
   onLegend: () => void
   onSlope: () => void
   onFit: () => void
-  look?: 'pretty' | 'riso'
-  onLook?: () => void
+  look?: MapLook
+  onLook?: (l: MapLook) => void
   profile?: { preset: PresetName; open: boolean; onToggle: () => void }
 }) {
+  const [picking, setPicking] = useState(false)
   return (
     <div className="control-stack brutal">
       {profile && (
@@ -161,12 +164,25 @@ export function MapButtons({ legend, slope, onLegend, onSlope, onFit, profile, l
       <button className="control" onClick={onFit} aria-label="Fit route on screen" title="Fit route on screen">
         <Scan size={20} />
       </button>
-      {onLook && (
-        <button className="control" onClick={onLook} aria-pressed={look === 'riso'}
-          aria-label={look === 'pretty' ? 'Map style: colour. Switch to the two-ink print' : 'Map style: two-ink print. Switch to colour'}
-          title={look === 'pretty' ? 'Switch to the two-ink print' : 'Switch to the colour map'}>
-          <Palette size={20} />
-        </button>
+      {onLook && look && (
+        <div className="look-host">
+          <button className="control" onClick={() => setPicking(!picking)} aria-expanded={picking} aria-haspopup="true"
+            aria-label={`Map style: ${lookName(look)}. Change`} title="Map style">
+            <Palette size={20} />
+          </button>
+          {picking && (
+            <div className="look-pick brutal" role="radiogroup" aria-label="Map style">
+              <span className="label">Map style</span>
+              {LOOKS.map((l) => (
+                <button key={l} role="radio" aria-checked={l === look} className="look-row"
+                  onClick={() => { onLook(l); setPicking(false) }}>
+                  <LookSwatch look={l} />
+                  <span>{lookName(l)}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       )}
     </div>
   )
@@ -244,5 +260,30 @@ export function InspectCard({ info, origin, destination, onStart, onGo, onClose 
         </button>
       </div>
     </section>
+  )
+}
+
+// ---------- map style swatches ----------
+
+const lookName = (l: MapLook) => (l === 'riso' ? 'Riso orange' : PALETTES[l].name)
+
+/** a little round map: the ground, three buildings and a street, in the style's own colours */
+function LookSwatch({ look }: { look: MapLook }) {
+  const p = look === 'riso'
+    ? { bg: '#FF6A13', b: ['#FCFBF8', '#FCFBF8', '#FCFBF8'], street: '#FCFBF8', edge: '#15120F' }
+    : { bg: PALETTES[look].bg, b: PALETTES[look].buildings, street: PALETTES[look].street, edge: PALETTES[look].edge }
+  return (
+    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+      <clipPath id={`sw-${look}`}><circle cx="17" cy="17" r="15" /></clipPath>
+      <g clipPath={`url(#sw-${look})`}>
+        <rect width="34" height="34" fill={p.bg} />
+        <rect x="3" y="4" width="11" height="9" fill={p.b[0]} stroke={p.edge} strokeWidth="0.8" />
+        <rect x="19" y="3" width="12" height="10" fill={p.b[1]} stroke={p.edge} strokeWidth="0.8" />
+        <rect x="4" y="20" width="10" height="11" fill={p.b[2]} stroke={p.edge} strokeWidth="0.8" />
+        <rect x="19" y="20" width="12" height="10" fill={p.b[0]} stroke={p.edge} strokeWidth="0.8" />
+        <path d="M0 16.5h34M16.5 0v34" stroke={p.street} strokeWidth="3" />
+      </g>
+      <circle cx="17" cy="17" r="15" fill="none" stroke="#15120F" strokeWidth="2" />
+    </svg>
   )
 }

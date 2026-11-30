@@ -6,7 +6,7 @@ import { REACH_MAX, REACH_MIN, reachVerb, type ReachStation } from './components
 import type { Knob, RingLabels } from './components/Ring'
 import { Onboarding } from './components/Onboarding'
 import { InspectCard, Legend, MapButtons } from './components/Panels'
-import type { MapLook } from './lib/pretty'
+import { isLook, type MapLook } from './lib/pretty'
 import { PlaceSearch } from './components/PlaceSearch'
 import { Journey, Planner, ReachAnswer, RouteAnswer } from './components/Planner'
 import type { Panel } from './components/TripPanels'
@@ -94,8 +94,8 @@ export default function App() {
   const [profileOpen, setProfileOpen] = useState(false)
   const [slopeLayer, setSlopeLayer] = useState(false)
   // the basemap: prettymaps colours by default, the two-ink riso print as the alternative
-  const [look, setLook] = useState<MapLook>(() => (read('look') === 'riso' ? 'riso' : 'pretty'))
-  const toggleLook = () => { const next = look === 'pretty' ? 'riso' : 'pretty'; setLook(next); write('look', next) }
+  const [look, setLook] = useState<MapLook>(() => { const v = read('look'); return isLook(v) ? v : 'peach' })
+  const pickLook = (l: MapLook) => { setLook(l); write('look', l) }
   const [hover, setHover] = useState<Coord | null>(null)
   const [flyTo, setFlyTo] = useState<{ coord: Coord; n: number } | null>(null)
   const [fitN, setFitN] = useState(0)
@@ -424,7 +424,7 @@ export default function App() {
         <div className="controls">
           {legend && <Legend look={look} profile={profile} mode={mode} />}
           <MapButtons legend={legend} slope={slopeLayer}
-            onLegend={() => setLegend(!legend)} onSlope={() => setSlopeLayer(!slopeLayer)} onFit={refit} look={look} onLook={toggleLook} />
+            onLegend={() => setLegend(!legend)} onSlope={() => setSlopeLayer(!slopeLayer)} onFit={refit} look={look} onLook={pickLook} />
         </div>
         <div className="m-bottom pl">
           {inspectCard || (reachReady
@@ -509,7 +509,7 @@ export default function App() {
         <div className="controls">
           {legend && <Legend look={look} profile={profile} mode={mode} />}
           <MapButtons legend={legend} slope={slopeLayer} onLegend={() => setLegend(!legend)}
-            onSlope={() => setSlopeLayer(!slopeLayer)} onFit={refit} look={look} onLook={toggleLook} />
+            onSlope={() => setSlopeLayer(!slopeLayer)} onFit={refit} look={look} onLook={pickLook} />
         </div>
         {inspectCard && <div className="float-bottom">{inspectCard}</div>}
       </main>

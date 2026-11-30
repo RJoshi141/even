@@ -1363,3 +1363,18 @@ button.pl-row:hover { box-shadow: none; }
 }
 .reach-time-text { display: grid; gap: 8px; min-width: 0; }
 .reach-time-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- map style picker: opens to the left of the map buttons ---------- */
+.look-host { position: relative; }
+.look-pick {
+  position: absolute; right: calc(100% + 12px); top: -4px; z-index: 30;
+  display: grid; gap: 2px; padding: 10px; width: 188px; animation: fade 0.16s ease;
+}
+.look-pick .label { margin: 0 0 4px 4px; }
+.look-row {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 5px 6px;
+  border: 0; background: none; text-align: left; font-size: 14px; font-weight: 600;
+}
+.look-row:hover { background: var(--paper-deep); }
+.look-row[aria-checked='true'] { background: var(--brand-soft); }
+.look-row[aria-checked='true']::after { content: '✓'; margin-left: auto; color: var(--brand); font-weight: 800; }
