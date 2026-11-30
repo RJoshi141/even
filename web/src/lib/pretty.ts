@@ -38,7 +38,7 @@ export const PALETTES: Record<'peach' | 'auburn' | 'citrus', Palette> = {
 export type PaletteId = keyof typeof PALETTES
 /** the basemap: one of the prettymaps palettes, or the two-ink riso print */
 export type MapLook = PaletteId | 'riso'
-export const LOOKS: MapLook[] = ['peach', 'auburn', 'citrus', 'riso']
+export const LOOKS: MapLook[] = ['peach', 'auburn', 'citrus'] // the riso print stays in the code, not in the picker
 export const isLook = (v: unknown): v is MapLook => LOOKS.includes(v as MapLook)
 
 /** Mixes a hex colour toward another: t = 0 keeps it, 1 is all `to`. */
