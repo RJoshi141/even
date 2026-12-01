@@ -1,4 +1,4 @@
-import { Compass, Layers, List, Palette, Scan, Sparkles, X } from 'lucide-react'
+import { CircleHelp, Compass, Layers, List, Palette, Scan, Sparkles, X } from 'lucide-react'
 import { useState } from 'react'
 import { LOOKS, PALETTES, type MapLook } from '../lib/pretty'
 import { PRESET_COPY } from '../lib/presets'
@@ -8,9 +8,7 @@ import { CurbMarker, LetterPin, PresetIcon } from './icons'
 
 // ---------- legend ----------
 
-export function Legend({ profile, mode = 'route', look = 'peach', onTour, onIntro }: {
-  profile: Profile; mode?: 'route' | 'reach'; look?: MapLook; onTour?: () => void; onIntro?: () => void
-}) {
+export function Legend({ profile, mode = 'route', look = 'peach' }: { profile: Profile; mode?: 'route' | 'reach'; look?: MapLook }) {
   const reachInk = look !== 'riso' ? '#1D4ED8' : 'var(--riso-ink)'
   const limit = Math.min(profile.max_uphill, profile.max_downhill)
   const row = (sw: React.ReactNode, t: string, d: string) => (
@@ -42,25 +40,33 @@ export function Legend({ profile, mode = 'route', look = 'peach', onTour, onIntr
         {row(<span style={{ width: 12, height: 12, background: 'var(--riso-ink)' }} />, 'Crossing', 'Each step is a stop on the line')}
         {row(<span style={{ width: 24, height: 8, borderRadius: 4, background: 'radial-gradient(circle, var(--ink) 1.4px, transparent 1.6px) 0 50% / 6px 6px repeat-x, var(--riso-paper)', border: '1px solid var(--hairline)' }} />, 'Gap', "Distance your limits can't cover")}
       </>}
-      {(onTour || onIntro) && <>
-        <span className="label">How Even works</span>
-        {onTour && <button className="legend-row legend-act" onClick={onTour}>
-          <span className="sw"><Compass size={18} /></span>
-          <span><span className="t" style={{ display: 'block' }}>Take the tour</span><span className="d">What each part of the map does</span></span>
-        </button>}
-        {onIntro && <button className="legend-row legend-act" onClick={onIntro}>
-          <span className="sw"><Sparkles size={18} /></span>
-          <span><span className="t" style={{ display: 'block' }}>Replay the intro</span><span className="d">The welcome screens and your limits</span></span>
-        </button>}
-      </>}
+    </div>
+  )
+}
+
+// How Even works: the tour, or the intro again. Opens beside the map buttons, like the legend.
+export function HelpCard({ onTour, onIntro }: { onTour: () => void; onIntro: () => void }) {
+  const row = (icon: React.ReactNode, t: string, d: string, on: () => void) => (
+    <button className="legend-row legend-act" onClick={on}>
+      <span className="sw">{icon}</span>
+      <span><span className="t" style={{ display: 'block' }}>{t}</span><span className="d">{d}</span></span>
+    </button>
+  )
+  return (
+    <div className="legend brutal" role="region" aria-label="How Even works">
+      <span className="label">How Even works</span>
+      {row(<Compass size={18} />, 'Take the tour', 'What each part of the map does', onTour)}
+      {row(<Sparkles size={18} />, 'Replay the intro', 'The welcome screens and your limits', onIntro)}
     </div>
   )
 }
 
 // ---------- map buttons ----------
 
-export function MapButtons({ legend, slope, onLegend, onSlope, onFit, profile, look, onLook }: {
+export function MapButtons({ legend, help, slope, onLegend, onHelp, onSlope, onFit, profile, look, onLook }: {
   legend: boolean
+  help?: boolean
+  onHelp?: () => void
   slope: boolean
   onLegend: () => void
   onSlope: () => void
@@ -106,6 +112,11 @@ export function MapButtons({ legend, slope, onLegend, onSlope, onFit, profile, l
             </div>
           )}
         </div>
+      )}
+      {onHelp && (
+        <button className="control" aria-expanded={help} onClick={onHelp} aria-label="How Even works" title="How Even works">
+          <CircleHelp size={20} />
+        </button>
       )}
     </div>
   )

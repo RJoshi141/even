@@ -5,7 +5,7 @@ import { MapView, type Padding, type RingSpec, type Station } from './components
 import { REACH_MAX, REACH_MIN, reachVerb, type ReachStation } from './components/ReachPanel'
 import type { Knob, RingLabels } from './components/Ring'
 import { Onboarding } from './components/Onboarding'
-import { InspectCard, Legend, MapButtons } from './components/Panels'
+import { HelpCard, InspectCard, Legend, MapButtons } from './components/Panels'
 import { Tour } from './components/Tour'
 import { isLook, type MapLook } from './lib/pretty'
 import { PlaceSearch } from './components/PlaceSearch'
@@ -94,7 +94,11 @@ export default function App() {
   const [searching, setSearching] = useState<'origin' | 'destination' | null>(null)
   const [tapped, setTapped] = useState<Point | null>(null)
   const [sheet, setSheet] = useState<Panel | null>(null)
-  const [legend, setLegend] = useState(false)
+  const [legend, setLegendOpen] = useState(false)
+  const [help, setHelpOpen] = useState(false)
+  // the legend and the help card share the spot beside the map buttons; one at a time
+  const setLegend = (v: boolean) => { setLegendOpen(v); if (v) setHelpOpen(false) }
+  const setHelp = (v: boolean) => { setHelpOpen(v); if (v) setLegendOpen(false) }
   const [profileOpen, setProfileOpen] = useState(false)
   const [slopeLayer, setSlopeLayer] = useState(false)
   // the basemap: prettymaps colours by default, the two-ink riso print as the alternative
@@ -326,7 +330,7 @@ export default function App() {
   }
 
   function startTour() {
-    setLegend(false)
+    setHelp(false)
     setTouring(true)
   }
 
@@ -343,11 +347,12 @@ export default function App() {
       if (sheet) setSheet(null)
       else if (tapped) setTapped(null)
       else if (legend) setLegend(false)
+      else if (help) setHelp(false)
       else if (profileOpen) setProfileOpen(false)
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
-  }, [searching, sheet, tapped, legend, profileOpen])
+  }, [searching, sheet, tapped, legend, help, profileOpen])
 
   if (!onboarded) {
     return (
@@ -396,7 +401,7 @@ export default function App() {
       inspected={inspected} tapped={tapped} hover={hover}
       reach={reach} stations={stations} ring={ring} ringDrag={ringDrag} highlightStation={mode === 'reach' ? hoverStation : null} ringLabels={ringLabels} knob={knob}
       fitKey={`${fitN}`} flyTo={flyTo} padding={padding}
-      onTap={(p) => { setTapped(p); setLegend(false); setProfileOpen(false) }}
+      onTap={(p) => { setTapped(p); setLegend(false); setHelp(false); setProfileOpen(false) }}
       onDrag={onDrag} onDragEnd={onDragEnd} />
   )
 
@@ -432,8 +437,9 @@ export default function App() {
           <Journey {...planProps} />
         </div>
         <div className="controls">
-          {legend && <Legend look={look} profile={profile} mode={mode} onTour={startTour} onIntro={() => { setLegend(false); setUpAgain() }} />}
-          <MapButtons legend={legend} slope={slopeLayer}
+          {legend && <Legend look={look} profile={profile} mode={mode} />}
+          {help && <HelpCard onTour={startTour} onIntro={() => { setHelp(false); setUpAgain() }} />}
+          <MapButtons legend={legend} help={help} onHelp={() => setHelp(!help)} slope={slopeLayer}
             onLegend={() => setLegend(!legend)} onSlope={() => setSlopeLayer(!slopeLayer)} onFit={refit} look={look} onLook={pickLook} />
         </div>
         <div className="m-bottom pl">
@@ -493,8 +499,6 @@ export default function App() {
         <footer className="side-foot">
           <span>Routed in your browser from OpenStreetMap, DataSF and USGS data.</span>
           <span style={{ display: 'flex', gap: 10, flex: 'none' }}>
-            <button className="link-btn" style={{ fontSize: 'inherit', padding: 0 }} onClick={setUpAgain}>Intro</button>
-            <button className="link-btn" style={{ fontSize: 'inherit', padding: 0 }} onClick={() => setTouring(true)}>Tour</button>
             <a href={CASE_STUDY} target="_blank" rel="noreferrer">Case study</a>
             <a href={REPO} target="_blank" rel="noreferrer">Code</a>
           </span>
@@ -519,8 +523,9 @@ export default function App() {
         )}
         {dragging && <div className="drag-hint brutal">Release to set the {pending.current?.which === 'origin' ? 'start' : 'destination'}</div>}
         <div className="controls">
-          {legend && <Legend look={look} profile={profile} mode={mode} onTour={startTour} onIntro={() => { setLegend(false); setUpAgain() }} />}
-          <MapButtons legend={legend} slope={slopeLayer} onLegend={() => setLegend(!legend)}
+          {legend && <Legend look={look} profile={profile} mode={mode} />}
+          {help && <HelpCard onTour={startTour} onIntro={() => { setHelp(false); setUpAgain() }} />}
+          <MapButtons legend={legend} help={help} onHelp={() => setHelp(!help)} slope={slopeLayer} onLegend={() => setLegend(!legend)}
             onSlope={() => setSlopeLayer(!slopeLayer)} onFit={refit} look={look} onLook={pickLook} />
         </div>
         {inspectCard && <div className="float-bottom">{inspectCard}</div>}

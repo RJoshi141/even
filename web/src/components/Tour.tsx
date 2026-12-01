@@ -25,7 +25,7 @@ export const TOUR: TourStep[] = [
   { target: '.pl-tabs', title: 'Reach',
     text: 'Switch to Reach to see everywhere you can get to in a few minutes. Then the number on the ring becomes a dial you can turn.' },
   { target: '.control-stack', title: 'Map tools',
-    text: 'The legend, a slope layer that colours every sidewalk by steepness, fit to screen, and the map style: Peach, Auburn, Citrus or Midnight.' },
+    text: 'The legend, a slope layer that colours every sidewalk by steepness, fit to screen, the map style, and ? to replay this tour or the intro.' },
   { target: '.edge-tab', title: 'More room',
     text: 'Hide the plan for a full-width map. The [ key does the same.' },
 ]
