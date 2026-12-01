@@ -1,12 +1,15 @@
 import SwiftUI
+import UIKit
 
 // What sits on the map: the buttons, the legend, and the card for a tapped spot.
 
 struct MapButtons: View {
     @Binding var legend: Bool
     @Binding var slope: Bool
+    @Binding var look: MapLook
     var onFit: () -> Void
     var onIntro: () -> Void = {}
+    var onTour: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 0) {
@@ -16,19 +19,43 @@ struct MapButtons: View {
             Rectangle().fill(Color.risoInk).frame(height: 2)
             button("viewfinder", "Fit on screen", on: false, action: onFit)
             Rectangle().fill(Color.risoInk).frame(height: 2)
-            button("questionmark", "How Even works", on: false, action: onIntro)
+            Rectangle().fill(Color.risoInk).frame(height: 2)
+            styleMenu
+            Rectangle().fill(Color.risoInk).frame(height: 2)
+            Menu {
+                Button("Take the tour", systemImage: "hand.point.up.left", action: onTour)
+                Button("Replay the intro", systemImage: "sparkles", action: onIntro)
+            } label: { icon("questionmark", on: false) }
+            .accessibilityLabel("How Even works")
         }
         .frame(width: 44)
         .fixedSize()
         .brutal(fill: .risoPaper, shadow: 3)
     }
 
-    private func button(_ icon: String, _ label: String, on: Bool, action: @escaping () -> Void) -> some View {
+    /// the map style, picked from a menu with a little swatch of each
+    private var styleMenu: some View {
+        Menu {
+            Picker("Map style", selection: $look) {
+                ForEach(MapLook.allCases) { l in
+                    Label { Text(l.name) } icon: { Image(uiImage: swatch(l)) }.tag(l)
+                }
+            }
+        } label: { icon("paintpalette", on: false) }
+        .accessibilityLabel("Map style: \(look.name)")
+    }
+
+    private func icon(_ name: String, on: Bool) -> some View {
+        Image(systemName: name).font(.system(size: 17, weight: .bold))
+            .foregroundStyle(on ? Color.white : Color.risoInk)
+            .frame(width: 44, height: 44)
+            .background(on ? Color.brand : Color.clear)
+            .contentShape(Rectangle())
+    }
+
+    private func button(_ name: String, _ label: String, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: icon).font(.system(size: 17, weight: .bold))
-                .foregroundStyle(on ? Color.white : Color.risoInk)
-                .frame(width: 44, height: 44)
-                .background(on ? Color.brand : Color.clear)
+            icon(name, on: on)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -200,4 +227,26 @@ struct InspectCard: View {
         }
         .buttonStyle(.plain)
     }
+}
+
+/// A tiny round map in a style's own colours: the ground, four buildings and a street.
+func swatch(_ look: MapLook) -> UIImage {
+    let p = look.palette
+    let size = CGSize(width: 26, height: 26)
+    let img = UIGraphicsImageRenderer(size: size).image { r in
+        let c = r.cgContext
+        c.addEllipse(in: CGRect(x: 1, y: 1, width: 24, height: 24)); c.clip()
+        c.setFillColor(UIColor(hex: p.bg).cgColor); c.fill(CGRect(origin: .zero, size: size))
+        let blocks = [CGRect(x: 2, y: 3, width: 9, height: 8), CGRect(x: 15, y: 2, width: 9, height: 9),
+                      CGRect(x: 3, y: 15, width: 8, height: 9), CGRect(x: 15, y: 15, width: 9, height: 8)]
+        for (i, b) in blocks.enumerated() {
+            c.setFillColor(UIColor(hex: p.buildings[i % p.buildings.count]).cgColor); c.fill(b)
+        }
+        c.setFillColor(UIColor(hex: p.street).cgColor)
+        c.fill(CGRect(x: 0, y: 12, width: 26, height: 2.2)); c.fill(CGRect(x: 12, y: 0, width: 2.2, height: 26))
+        c.resetClip()
+        c.setStrokeColor(UIColor(hex: 0x15120F).cgColor); c.setLineWidth(1.6)
+        c.strokeEllipse(in: CGRect(x: 1, y: 1, width: 24, height: 24))
+    }
+    return img.withRenderingMode(.alwaysOriginal)
 }

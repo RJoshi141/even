@@ -61,7 +61,7 @@
    "id": "ground",
    "type": "background",
    "paint": {
-    "background-color": "#ff7518"
+    "background-color": "#EAE2B7"
    }
   },
   {
@@ -82,7 +82,7 @@
     false
    ],
    "paint": {
-    "fill-pattern": "riso-rules"
+    "fill-color": "#007F5F"
    }
   },
   {
@@ -103,8 +103,50 @@
     false
    ],
    "paint": {
-    "line-color": "#fcfbf8",
-    "line-width": 1.2
+    "line-color": "#2F3737",
+    "line-width": 2.4
+   }
+  },
+  {
+   "id": "green",
+   "type": "fill",
+   "source": "omt",
+   "source-layer": "landcover",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "grass"
+    ],
+    true,
+    false
+   ],
+   "paint": {
+    "fill-pattern": "pretty-grass-citrus"
+   }
+  },
+  {
+   "id": "wood",
+   "type": "fill",
+   "source": "omt",
+   "source-layer": "landcover",
+   "filter": [
+    "match",
+    [
+     "get",
+     "class"
+    ],
+    [
+     "wood"
+    ],
+    true,
+    false
+   ],
+   "paint": {
+    "fill-color": "#80B918"
    }
   },
   {
@@ -125,40 +167,29 @@
     false
    ],
    "paint": {
-    "fill-pattern": "riso-dots"
+    "fill-pattern": "pretty-grass-citrus"
    }
   },
   {
-   "id": "green",
-   "type": "fill",
+   "id": "park-edge",
+   "type": "line",
    "source": "omt",
-   "source-layer": "landcover",
+   "source-layer": "park",
    "filter": [
     "match",
     [
-     "get",
-     "class"
+     "geometry-type"
     ],
     [
-     "grass",
-     "wood"
+     "Polygon",
+     "MultiPolygon"
     ],
     true,
     false
    ],
    "paint": {
-    "fill-pattern": "riso-dots"
-   }
-  },
-  {
-   "id": "building",
-   "type": "fill",
-   "source": "omt",
-   "source-layer": "building",
-   "minzoom": 14,
-   "paint": {
-    "fill-color": "#f2690f",
-    "fill-opacity": [
+    "line-color": "#2F3737",
+    "line-width": [
      "interpolate",
      [
       "linear"
@@ -167,9 +198,9 @@
       "zoom"
      ],
      14,
-     0,
-     15.5,
-     0.75
+     1,
+     18,
+     2.8
     ]
    }
   },
@@ -178,7 +209,6 @@
    "type": "line",
    "source": "omt",
    "source-layer": "transportation",
-   "minzoom": 15,
    "filter": [
     "all",
     [
@@ -214,29 +244,29 @@
      "tunnel"
     ]
    ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
    "paint": {
-    "line-color": "#fcfbf8",
+    "line-color": "#FFFFFF",
     "line-width": [
      "interpolate",
      [
       "exponential",
-      1.5
+      1.6
      ],
      [
       "zoom"
      ],
-     12,
-     0.3,
-     15,
-     0.8,
-     18,
-     1.6
+     13,
+     0.63,
+     16,
+     2.16,
+     19,
+     9
     ],
-    "line-dasharray": [
-     2,
-     1.5
-    ],
-    "line-opacity": 0.85
+    "line-opacity": 0.75
    }
   },
   {
@@ -285,22 +315,22 @@
     "line-join": "round"
    },
    "paint": {
-    "line-color": "#fcfbf8",
+    "line-color": "#FFFFFF",
     "line-width": [
      "interpolate",
      [
       "exponential",
-      1.5
+      1.6
      ],
      [
       "zoom"
      ],
-     12,
-     0.5,
-     15,
-     2.2,
-     18,
-     10
+     13,
+     1.4,
+     16,
+     4.8,
+     19,
+     20
     ]
    }
   },
@@ -332,8 +362,7 @@
      [
       "primary",
       "secondary",
-      "tertiary",
-      "trunk"
+      "tertiary"
      ],
      true,
      false
@@ -352,86 +381,22 @@
     "line-join": "round"
    },
    "paint": {
-    "line-color": "#fcfbf8",
+    "line-color": "#FFFFFF",
     "line-width": [
      "interpolate",
      [
       "exponential",
-      1.5
+      1.6
      ],
      [
       "zoom"
      ],
-     12,
-     1.1,
-     15,
-     4,
-     18,
-     18
-    ]
-   }
-  },
-  {
-   "id": "motorway-casing",
-   "type": "line",
-   "source": "omt",
-   "source-layer": "transportation",
-   "filter": [
-    "all",
-    [
-     "match",
-     [
-      "geometry-type"
-     ],
-     [
-      "LineString",
-      "MultiLineString"
-     ],
-     true,
-     false
-    ],
-    [
-     "match",
-     [
-      "get",
-      "class"
-     ],
-     [
-      "motorway"
-     ],
-     true,
-     false
-    ],
-    [
-     "!=",
-     [
-      "get",
-      "brunnel"
-     ],
-     "tunnel"
-    ]
-   ],
-   "layout": {
-    "line-cap": "round",
-    "line-join": "round"
-   },
-   "paint": {
-    "line-color": "#15120f",
-    "line-width": [
-     "interpolate",
-     [
-      "exponential",
-      1.5
-     ],
-     [
-      "zoom"
-     ],
-     12,
-     2.2,
-     15,
-     7,
-     18,
-     24
+     13,
+     2.0999999999999996,
+     16,
+     7.199999999999999,
+     19,
+     30
     ]
    }
   },
@@ -461,7 +426,8 @@
       "class"
      ],
      [
-      "motorway"
+      "motorway",
+      "trunk"
      ],
      true,
      false
@@ -480,89 +446,23 @@
     "line-join": "round"
    },
    "paint": {
-    "line-color": "#fcfbf8",
+    "line-color": "#FFFFFF",
     "line-width": [
      "interpolate",
      [
       "exponential",
-      1.5
+      1.6
      ],
      [
       "zoom"
      ],
-     12,
-     1.2,
-     15,
-     5,
-     18,
-     20
+     13,
+     2.8,
+     16,
+     9.6,
+     19,
+     40
     ]
-   }
-  },
-  {
-   "id": "rail-tunnel",
-   "type": "line",
-   "source": "omt",
-   "source-layer": "transportation",
-   "filter": [
-    "all",
-    [
-     "match",
-     [
-      "geometry-type"
-     ],
-     [
-      "LineString",
-      "MultiLineString"
-     ],
-     true,
-     false
-    ],
-    [
-     "match",
-     [
-      "get",
-      "class"
-     ],
-     [
-      "rail",
-      "transit"
-     ],
-     true,
-     false
-    ],
-    [
-     "==",
-     [
-      "get",
-      "brunnel"
-     ],
-     "tunnel"
-    ]
-   ],
-   "paint": {
-    "line-color": "#15120f",
-    "line-width": [
-     "interpolate",
-     [
-      "exponential",
-      1.5
-     ],
-     [
-      "zoom"
-     ],
-     12,
-     1,
-     15,
-     2,
-     18,
-     3.5
-    ],
-    "line-dasharray": [
-     2.5,
-     1.5
-    ],
-    "line-opacity": 0.85
    }
   },
   {
@@ -607,22 +507,99 @@
     ]
    ],
    "paint": {
-    "line-color": "#15120f",
+    "line-color": "#FFFFFF",
     "line-width": [
      "interpolate",
      [
       "exponential",
-      1.5
+      1.6
      ],
      [
       "zoom"
      ],
-     12,
-     0.8,
-     15,
-     1.6,
-     18,
+     13,
+     0.7,
+     16,
+     2.4,
+     19,
+     10
+    ],
+    "line-dasharray": [
+     3,
+     1.5
+    ]
+   }
+  },
+  {
+   "id": "building-shadow",
+   "type": "fill",
+   "source": "omt",
+   "source-layer": "building",
+   "minzoom": 14,
+   "paint": {
+    "fill-color": "#2F3737",
+    "fill-opacity": 0.35,
+    "fill-translate": [
+     3,
      3
+    ]
+   }
+  },
+  {
+   "id": "building",
+   "type": "fill",
+   "source": "omt",
+   "source-layer": "building",
+   "minzoom": 14,
+   "paint": {
+    "fill-color": [
+     "match",
+     [
+      "%",
+      [
+       "floor",
+       [
+        "/",
+        [
+         "to-number",
+         [
+          "id"
+         ],
+         0
+        ],
+        10
+       ]
+      ],
+      3
+     ],
+     0,
+     "#FFFF3F",
+     1,
+     "#F4D58D",
+     "#F5CB5C"
+    ]
+   }
+  },
+  {
+   "id": "building-edge",
+   "type": "line",
+   "source": "omt",
+   "source-layer": "building",
+   "minzoom": 15,
+   "paint": {
+    "line-color": "#2F3737",
+    "line-width": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     15,
+     0.6,
+     18,
+     2
     ]
    }
   },
@@ -645,12 +622,12 @@
      [
       "zoom"
      ],
-     13,
-     2.7,
-     16,
-     6,
-     19,
-     14.399999999999999
+     14,
+     5.4,
+     17,
+     12,
+     20,
+     28.799999999999997
     ]
    }
   },
@@ -692,12 +669,12 @@
      [
       "zoom"
      ],
-     13,
-     1.35,
-     16,
-     3,
-     19,
-     7.199999999999999
+     14,
+     2.7,
+     17,
+     6,
+     20,
+     14.399999999999999
     ]
    }
   },
@@ -724,12 +701,12 @@
      [
       "zoom"
      ],
-     13,
-     1.35,
-     16,
-     3,
-     19,
-     7.199999999999999
+     14,
+     2.7,
+     17,
+     6,
+     20,
+     14.399999999999999
     ],
     "line-dasharray": [
      0.7,
@@ -745,7 +722,7 @@
     "line-cap": "round"
    },
    "paint": {
-    "line-color": "#15120f",
+    "line-color": "#1D4ED8",
     "line-width": [
      "interpolate",
      [
@@ -755,18 +732,46 @@
      [
       "zoom"
      ],
-     13,
-     0.9,
-     16,
-     2,
-     19,
-     4.8
+     14,
+     1.8,
+     17,
+     4,
+     20,
+     9.6
     ],
     "line-dasharray": [
      0.2,
      1.6
     ],
     "line-opacity": 0.75
+   }
+  },
+  {
+   "id": "reach-paper",
+   "type": "line",
+   "source": "reach",
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#ffffff",
+    "line-width": [
+     "interpolate",
+     [
+      "exponential",
+      1.6
+     ],
+     [
+      "zoom"
+     ],
+     14,
+     4.5,
+     17,
+     10,
+     20,
+     24
+    ]
    }
   },
   {
@@ -778,7 +783,7 @@
     "line-join": "round"
    },
    "paint": {
-    "line-color": "#15120f",
+    "line-color": "#1D4ED8",
     "line-width": [
      "interpolate",
      [
@@ -788,12 +793,12 @@
      [
       "zoom"
      ],
-     13,
-     1.08,
-     16,
-     2.4,
-     19,
-     5.76
+     14,
+     2.16,
+     17,
+     4.8,
+     20,
+     11.52
     ]
    }
   },
@@ -806,7 +811,7 @@
    },
    "paint": {
     "line-color": "#fcfbf8",
-    "line-width": 7
+    "line-width": 14
    }
   },
   {
@@ -818,7 +823,7 @@
    },
    "paint": {
     "line-color": "#15120f",
-    "line-width": 3,
+    "line-width": 6,
     "line-dasharray": [
      0.3,
      2
@@ -844,12 +849,12 @@
      [
       "zoom"
      ],
-     13,
-     13.5,
-     16,
-     30,
-     19,
-     72
+     14,
+     27,
+     17,
+     60,
+     20,
+     144
     ]
    }
   },
@@ -872,12 +877,12 @@
      [
       "zoom"
      ],
-     13,
-     5.8500000000000005,
-     16,
-     13,
-     19,
-     31.2
+     14,
+     11.700000000000001,
+     17,
+     26,
+     20,
+     62.4
     ]
    }
   },
@@ -911,12 +916,12 @@
      [
       "zoom"
      ],
-     13,
-     3.6,
+     14,
+     7.2,
+     17,
      16,
-     8,
-     19,
-     19.2
+     20,
+     38.4
     ]
    }
   },
@@ -946,12 +951,12 @@
      [
       "zoom"
      ],
-     13,
-     1.125,
-     16,
-     2.5,
-     19,
-     6
+     14,
+     2.25,
+     17,
+     5,
+     20,
+     12
     ],
     "line-dasharray": [
      1,
@@ -982,15 +987,15 @@
      [
       "zoom"
      ],
-     13,
-     2.25,
-     16,
-     5,
-     19,
-     12
+     14,
+     4.5,
+     17,
+     10,
+     20,
+     24
     ],
     "circle-stroke-color": "#fcfbf8",
-    "circle-stroke-width": 2
+    "circle-stroke-width": 4
    }
   },
   {
@@ -1016,12 +1021,12 @@
      [
       "zoom"
      ],
-     13,
-     0.6,
-     16,
-     1,
-     19,
-     1.6
+     14,
+     1.2,
+     17,
+     2,
+     20,
+     3.2
     ]
    }
   },
@@ -1034,7 +1039,7 @@
    },
    "paint": {
     "line-color": "#15120f",
-    "line-width": 10
+    "line-width": 20
    }
   },
   {
@@ -1046,7 +1051,7 @@
    },
    "paint": {
     "line-color": "#ffffff",
-    "line-width": 4
+    "line-width": 8
    }
   },
   {
@@ -1054,7 +1059,7 @@
    "type": "symbol",
    "source": "omt",
    "source-layer": "transportation_name",
-   "minzoom": 14.5,
+   "minzoom": 16,
    "filter": [
     "match",
     [
@@ -1091,43 +1096,19 @@
      [
       "zoom"
      ],
-     14.5,
-     8.5,
-     18,
-     12
+     16,
+     17,
+     19,
+     24
     ],
     "text-letter-spacing": 0.08,
     "text-max-angle": 30
    },
    "paint": {
-    "text-color": "#15120f",
-    "text-halo-color": "#fcfbf8",
-    "text-halo-width": 1.4
-   }
-  },
-  {
-   "id": "water-names",
-   "type": "symbol",
-   "source": "omt",
-   "source-layer": "water_name",
-   "layout": {
-    "text-field": [
-     "upcase",
-     [
-      "get",
-      "name"
-     ]
-    ],
-    "text-font": [
-     "Noto Sans Bold"
-    ],
-    "text-size": 11,
-    "text-letter-spacing": 0.25
-   },
-   "paint": {
-    "text-color": "#15120f",
-    "text-halo-color": "#fcfbf8",
-    "text-halo-width": 2
+    "text-color": "#2F3737",
+    "text-halo-color": "#EAE2B7",
+    "text-halo-width": 2.4,
+    "text-opacity": 1
    }
   },
   {
@@ -1169,17 +1150,18 @@
      [
       "zoom"
      ],
-     12,
-     10,
-     16,
-     13
+     13,
+     20,
+     17,
+     26
     ],
     "text-max-width": 8
    },
    "paint": {
-    "text-color": "#15120f",
-    "text-halo-color": "#fcfbf8",
-    "text-halo-width": 2.4
+    "text-color": "#2F3737",
+    "text-halo-color": "#EAE2B7",
+    "text-halo-width": 4.8,
+    "text-opacity": 1
    }
   },
   {
@@ -1187,7 +1169,7 @@
    "type": "circle",
    "source": "omt",
    "source-layer": "poi",
-   "minzoom": 13,
+   "minzoom": 14,
    "filter": [
     "all",
     [
@@ -1219,8 +1201,8 @@
     ]
    ],
    "paint": {
-    "circle-color": "#fcfbf8",
-    "circle-stroke-color": "#15120f",
+    "circle-color": "#ffffff",
+    "circle-stroke-color": "#2F3737",
     "circle-radius": [
      "interpolate",
      [
@@ -1229,10 +1211,10 @@
      [
       "zoom"
      ],
-     13,
-     3,
-     17,
-     6
+     14,
+     6,
+     18,
+     12
     ],
     "circle-stroke-width": [
      "interpolate",
@@ -1242,71 +1224,11 @@
      [
       "zoom"
      ],
-     13,
-     1.5,
-     17,
-     2.5
+     14,
+     3,
+     18,
+     5
     ]
-   }
-  },
-  {
-   "id": "station-names",
-   "type": "symbol",
-   "source": "omt",
-   "source-layer": "poi",
-   "minzoom": 14.5,
-   "filter": [
-    "all",
-    [
-     "match",
-     [
-      "get",
-      "class"
-     ],
-     [
-      "railway"
-     ],
-     true,
-     false
-    ],
-    [
-     "match",
-     [
-      "get",
-      "subclass"
-     ],
-     [
-      "station",
-      "subway"
-     ],
-     true,
-     false
-    ]
-   ],
-   "layout": {
-    "text-field": [
-     "upcase",
-     [
-      "get",
-      "name"
-     ]
-    ],
-    "text-font": [
-     "Noto Sans Bold"
-    ],
-    "text-size": 10,
-    "text-letter-spacing": 0.08,
-    "text-anchor": "left",
-    "text-offset": [
-     0.9,
-     0
-    ],
-    "text-max-width": 9
-   },
-   "paint": {
-    "text-color": "#15120f",
-    "text-halo-color": "#fcfbf8",
-    "text-halo-width": 2.2
    }
   }
  ]

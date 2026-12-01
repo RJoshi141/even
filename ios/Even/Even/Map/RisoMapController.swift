@@ -10,10 +10,31 @@ final class CameraTick {
     var n = 0
 }
 
-/// Two MapLibre maps printed like the riso reference: the orange plate everywhere, and a paper plate
-/// on top of it, clipped to the ring and moving with it. Pins, the ring and labels are drawn in SwiftUI.
+/// Lays the two plates out: the city fills the view; the plate inside the ring is twice the size,
+/// shrunk by half, so it can be drawn a zoom closer (see `shift`).
+final class PlateContainer: UIView {
+    weak var outer: UIView?
+    weak var inner: UIView?
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        outer?.frame = bounds
+        guard let inner else { return }
+        inner.transform = .identity
+        inner.bounds = CGRect(x: 0, y: 0, width: bounds.width * 2, height: bounds.height * 2)
+        inner.center = CGPoint(x: bounds.midX, y: bounds.midY)
+        inner.transform = CGAffineTransform(scaleX: 0.5, y: 0.5)
+    }
+}
+
+/// Two MapLibre maps: the city everywhere, washed out, and the full-colour plate on top of it,
+/// clipped to the ring and moving with it. Pins, the ring and labels are drawn in SwiftUI.
+///
+/// The plate inside the ring is drawn one zoom level closer at twice the size, then halved. Below
+/// z14 the map tiles merge a whole block of buildings into one shape; one level closer, each
+/// building is its own, so each gets its own colour. The style files are shifted to match.
 final class RisoMapController: NSObject, MLNMapViewDelegate {
-    let container = UIView()
+    static let shift: Double = 1
+    let container = PlateContainer()
     let outer: MLNMapView
     let inner: MLNMapView
     let camera = CameraTick()
@@ -32,19 +53,23 @@ final class RisoMapController: NSObject, MLNMapViewDelegate {
     private var ringTarget: Double = 0
     private var ringAnim: (from: Double, to: Double, start: CFTimeInterval)?
 
+    private(set) var look: MapLook
+
     override init() {
-        outer = MLNMapView(frame: .zero, styleURL: Riso.styleURL(.ground))
-        inner = MLNMapView(frame: .zero, styleURL: Riso.styleURL(.paper))
+        look = Riso.look
+        outer = MLNMapView(frame: .zero, styleURL: Riso.styleURL(look, .ground))
+        inner = MLNMapView(frame: .zero, styleURL: Riso.styleURL(look, .paper))
         super.init()
-        container.backgroundColor = Riso.orange
+        container.backgroundColor = look.bg
         for m in [outer, inner] {
             m.delegate = self
             m.allowsRotating = false
             m.allowsTilting = false
             m.compassView.isHidden = true
-            m.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             container.addSubview(m)
         }
+        container.outer = outer
+        container.inner = inner
         // the paper plate only shows through the ring, and never takes touches
         inner.isUserInteractionEnabled = false
         inner.logoView.isHidden = true
@@ -61,6 +86,18 @@ final class RisoMapController: NSObject, MLNMapViewDelegate {
         let link = CADisplayLink(target: self, selector: #selector(frame(_:)))
         link.add(to: .main, forMode: .common)
         self.link = link
+    }
+
+    /// Switches the map style: both plates reload, and our data goes back on once they have.
+    func setLook(_ l: MapLook) {
+        guard l != look else { return }
+        look = l
+        Riso.look = l
+        container.backgroundColor = l.bg
+        styled.removeAll()
+        outer.styleURL = Riso.styleURL(l, .ground)
+        inner.styleURL = Riso.styleURL(l, .paper)
+        redraw()
     }
 
     // MARK: projection
@@ -208,7 +245,7 @@ final class RisoMapController: NSObject, MLNMapViewDelegate {
         let c = outer.centerCoordinate, z = outer.zoomLevel
         if c.latitude != lastCamera.lat || c.longitude != lastCamera.lon || z != lastCamera.zoom {
             lastCamera = (c.latitude, c.longitude, z)
-            inner.setCenter(c, zoomLevel: z, direction: 0, animated: false)
+            inner.setCenter(c, zoomLevel: z + Self.shift, direction: 0, animated: false)
             changed = true
         }
         if let a = ringAnim {
@@ -224,8 +261,10 @@ final class RisoMapController: NSObject, MLNMapViewDelegate {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         if let ring = ringOnScreen {
-            let r = ring.radius
-            mask.path = UIBezierPath(ovalIn: CGRect(x: ring.center.x - r, y: ring.center.y - r, width: r * 2, height: r * 2)).cgPath
+            // the inner plate is twice the size, so the mask is drawn in its doubled coordinates
+            let k = CGFloat(pow(2, Self.shift)), r = ring.radius * k
+            let cx = ring.center.x * k, cy = ring.center.y * k
+            mask.path = UIBezierPath(ovalIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)).cgPath
         } else {
             mask.path = UIBezierPath(rect: .zero).cgPath
         }

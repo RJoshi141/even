@@ -13,6 +13,9 @@ struct MainView: View {
     @State private var slope = false
     @State private var topH: CGFloat = 0
     @State private var bottomH: CGFloat = 0
+    @AppStorage("look") private var look: MapLook = .peach
+    @AppStorage("toured") private var toured = false
+    @State private var touring = false
 
     var body: some View {
         GeometryReader { geo in
@@ -24,6 +27,7 @@ struct MainView: View {
 
                 VStack(spacing: 10) {
                     JourneyCard(plan: plan, editing: $editing, expanded: $expanded)
+                        .tourTarget(.trip)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if !expanded { topH = $0 } }
                     // map buttons down the right edge; the legend opens beside them
                     HStack(alignment: .top, spacing: 10) {
@@ -32,22 +36,40 @@ struct MainView: View {
                             LegendCard(profile: plan.profile, mode: plan.mode)
                                 .transition(.scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
                         }
-                        MapButtons(legend: $legend.animation(.snappy), slope: $slope, onFit: { plan.refit() },
-                                   onIntro: { withAnimation(.smooth(duration: 0.6)) { onboarded = false } })
+                        MapButtons(legend: $legend.animation(.snappy), slope: $slope, look: $look, onFit: { plan.refit() },
+                                   onIntro: { withAnimation(.smooth(duration: 0.6)) { onboarded = false } },
+                                   onTour: { expanded = false; touring = true })
+                            .tourTarget(.tools)
                     }
                     .opacity(expanded ? 0 : 1)
                     .allowsHitTesting(!expanded)
                     Spacer(minLength: 0)
                     bottom
+                        .tourTarget(.sign)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomH = $0 }
                 }
                 .padding(.horizontal, 12)
                 .padding(.top, 4)
                 .padding(.bottom, 8)
             }
+            .overlayPreferenceValue(TourAnchors.self) { anchors in
+                if touring {
+                    TourOverlay(anchors: anchors, proxy: geo) { withAnimation(.snappy) { touring = false }; toured = true }
+                        .transition(.opacity)
+                }
+            }
         }
-        .background(Color.riso)
-        .task { plan.load() }
+        .background(Color(look.bg))
+        .task {
+            plan.load()
+            // the tour, once, the first time the map opens; after the map and ring have drawn
+            if !toured {
+                try? await Task.sleep(for: .seconds(1.6))
+                withAnimation(.snappy) { touring = true }
+            }
+        }
+        .onAppear { controller.setLook(look) }
+        .onChange(of: look) { controller.setLook(look); controller.camera.n &+= 1 }
         .sheet(item: $editing) { which in
             PlaceSearchView(title: which == .origin ? "From" : "To", allowsCurrentLocation: true) { place in
                 plan.move(which, to: place)

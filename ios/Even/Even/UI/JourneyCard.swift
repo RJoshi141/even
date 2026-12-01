@@ -52,6 +52,7 @@ struct JourneyCard: View {
             }
             .padding(3)
             .background(Color.darkRaised, in: Capsule())
+            .tourTarget(.reach)
             Spacer(minLength: 0)
             if expanded {
                 Button { expanded = false } label: {

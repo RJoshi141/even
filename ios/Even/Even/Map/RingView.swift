@@ -17,7 +17,7 @@ func polar(_ c: CGPoint, _ r: CGFloat, _ deg: Double) -> CGPoint {
     return CGPoint(x: c.x + r * sin(a), y: c.y - r * cos(a))
 }
 
-/// The rim of the paper ring: an ink circle and words set along the curve, with orange bands behind
+/// The rim of the paper ring: an ink circle and words set along the curve, with bands in the map's ground colour behind
 /// them so map lines don't run through the letters. The badge is a separate view so it can be dragged.
 struct RingRim: View {
     let center: CGPoint
@@ -74,7 +74,7 @@ struct RingRim: View {
             let p = CGPoint(x: center.x + r * sin(t), y: center.y - r * cos(t))
             if i == 0 { band.move(to: p) } else { band.addLine(to: p) }
         }
-        ctx.stroke(band, with: .color(Color(Riso.orange)), style: StrokeStyle(lineWidth: size * 1.55, lineCap: .round))
+        ctx.stroke(band, with: .color(Color(Riso.band)), style: StrokeStyle(lineWidth: size * 1.55, lineCap: .round))
 
         var offset: CGFloat = 0
         for ch in text {
@@ -97,15 +97,18 @@ struct RingBadge: View {
     let text: String
     let size: CGFloat
     let live: Bool
+    /// fixed colours, for pictures that don't follow the map style (the intro)
+    var ink: Color? = nil
+    var paper: Color? = nil
 
     var body: some View {
         ZStack {
-            Circle().fill(Color(Riso.ink)).frame(width: (size + 7) * 2, height: (size + 7) * 2)
-            Circle().fill(Color(Riso.paper)).frame(width: (size + 3.5) * 2, height: (size + 3.5) * 2)
-            Circle().fill(Color(Riso.ink)).frame(width: size * 2, height: size * 2)
+            Circle().fill(ink ?? Color(Riso.ink)).frame(width: (size + 7) * 2, height: (size + 7) * 2)
+            Circle().fill(paper ?? Color(Riso.paper)).frame(width: (size + 3.5) * 2, height: (size + 3.5) * 2)
+            Circle().fill(ink ?? Color(Riso.ink)).frame(width: size * 2, height: size * 2)
             Text(text)
                 .font(.system(size: size * 0.95, weight: .heavy).width(.expanded))
-                .foregroundStyle(Color(Riso.paper))
+                .foregroundStyle(paper ?? Color(Riso.paper))
                 .contentTransition(.numericText())
                 .monospacedDigit()
         }

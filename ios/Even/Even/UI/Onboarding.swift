@@ -219,8 +219,8 @@ struct Onboarding: View {
             VStack(alignment: .leading, spacing: 10) {
                 tip(AnyView(LetterPin(letter: "A", size: 22)), "Drag A or B", "on the map and the route redraws as you move.")
                 tip(AnyView(Image(systemName: "hand.tap.fill").font(.system(size: 18))), "Tap any sidewalk", "to see its slope, surface and curbs.")
-                tip(AnyView(Text("10").font(.evenFixed(11, .bold)).foregroundStyle(Color.risoPaper)
-                    .frame(width: 24, height: 24).background(Color.risoInk, in: Circle())),
+                tip(AnyView(Text("10").font(.evenFixed(11, .bold)).foregroundStyle(Art.bg)
+                    .frame(width: 24, height: 24).background(Art.ink, in: Circle())),
                     "Turn the number on the ring", "to change the time in Reach.")
             }
         }
@@ -287,10 +287,60 @@ struct Onboarding: View {
     }
 }
 
-// MARK: - art, drawn the way the map looks
+// MARK: - art, drawn the way the map looks: the Peach palette, like the web's intro
 
-/// The welcome picture: an orange plate, the paper ring, a hill the straight line runs over,
-/// and the Even route drawing itself around it.
+private enum Art {
+    static let p = MapLook.peach.palette
+    static let bg = Color(hex: p.bg)
+    static let street = Color(hex: p.street)
+    static let edge = Color(hex: p.edge)
+    static let grass = Color(hex: p.grass)
+    static let buildings = p.buildings.map { Color(hex: $0) }
+    static func wash(_ hex: UInt32) -> Color { Color(uiColor: Riso.mix(hex, p.bg, 0.62)) }
+    static let washedStreet = wash(p.street)
+    static let washedEdge = wash(p.edge)
+    static let washedBuildings = p.buildings.map { wash($0) }
+    static let ink = Color(Riso.inkBlack)
+    static let paper = Color(Riso.paperWhite)
+
+    /// City blocks between the streets, each split into a few buildings, coloured by a fixed shuffle.
+    static func blocks(_ ctx: GraphicsContext, lines: [CGFloat], size: CGFloat, k: CGFloat, gap: CGFloat,
+                       colors: [Color], edge: Color, skip: (Int, Int) -> Bool = { _, _ in false }) {
+        let edges = [0] + lines + [size]
+        var n = 0
+        for i in 0..<(edges.count - 1) {
+            for j in 0..<(edges.count - 1) where !skip(i, j) {
+                let x0 = edges[i] + gap, x1 = edges[i + 1] - gap, y0 = edges[j] + gap, y1 = edges[j + 1] - gap
+                guard x1 - x0 > 2, y1 - y0 > 2 else { continue }
+                let parts = 2 + (i * 7 + j * 3) % 2
+                let vertical = (i + j) % 2 == 0
+                for q in 0..<parts {
+                    let f0 = CGFloat(q) / CGFloat(parts), f1 = CGFloat(q + 1) / CGFloat(parts)
+                    let lead = q > 0 ? gap * 0.3 : 0
+                    let r = vertical
+                        ? CGRect(x: x0 + (x1 - x0) * f0 + lead, y: y0, width: (x1 - x0) * (f1 - f0) - lead, height: y1 - y0)
+                        : CGRect(x: x0, y: y0 + (y1 - y0) * f0 + lead, width: x1 - x0, height: (y1 - y0) * (f1 - f0) - lead)
+                    let rr = CGRect(x: r.minX * k, y: r.minY * k, width: r.width * k, height: r.height * k)
+                    ctx.fill(Path(rr), with: .color(colors[(n * 5 + i + j * 2) % colors.count]))
+                    ctx.stroke(Path(rr), with: .color(edge), lineWidth: max(0.5, gap * 0.18 * k))
+                    n += 1
+                }
+            }
+        }
+    }
+
+    static func grid(_ lines: [CGFloat], size: CGFloat, k: CGFloat) -> Path {
+        var g = Path()
+        for v in lines {
+            g.move(to: .init(x: v * k, y: 0)); g.addLine(to: .init(x: v * k, y: size * k))
+            g.move(to: .init(x: 0, y: v * k)); g.addLine(to: .init(x: size * k, y: v * k))
+        }
+        return g
+    }
+}
+
+/// The welcome picture, the way the app looks: the city washed out, the ring in full colour, a hill
+/// the straight line runs over, and the Even route drawing itself around it.
 private struct WelcomeArt: View {
     @State private var drawn: CGFloat = 0
     @State private var badge = false
@@ -301,39 +351,44 @@ private struct WelcomeArt: View {
             let k = s / 400
             let c = CGPoint(x: 200 * k, y: 200 * k)
             let lines: [CGFloat] = [54, 128, 200, 272, 346]
+            let hill: (Int, Int) -> Bool = { i, j in (i == 2 || i == 3) && (j == 2 || j == 3) }
             ZStack {
                 Canvas { ctx, _ in
-                    ctx.fill(Path(CGRect(x: 0, y: 0, width: s, height: s)), with: .color(.riso))
-                    var g = Path()
-                    for v in lines { g.move(to: .init(x: v * k, y: 0)); g.addLine(to: .init(x: v * k, y: s)); g.move(to: .init(x: 0, y: v * k)); g.addLine(to: .init(x: s, y: v * k)) }
-                    ctx.stroke(g, with: .color(.risoPaper), lineWidth: 5 * k)
-                    // the paper plate inside the ring
+                    let grid = Art.grid(lines, size: 400, k: k)
+                    // the city outside the ring, washed out
+                    ctx.fill(Path(CGRect(x: 0, y: 0, width: s, height: s)), with: .color(Art.bg))
+                    Art.blocks(ctx, lines: lines, size: 400, k: k, gap: 8, colors: Art.washedBuildings, edge: Art.washedEdge)
+                    ctx.stroke(grid, with: .color(Art.washedStreet), lineWidth: 6 * k)
+                    // inside the ring, in full colour; the hill is a green with contours
                     let ring = Path(ellipseIn: CGRect(x: c.x - 138 * k, y: c.y - 138 * k, width: 276 * k, height: 276 * k))
                     ctx.drawLayer { l in
                         l.clip(to: ring)
-                        l.fill(Path(CGRect(x: 0, y: 0, width: s, height: s)), with: .color(.risoPaper))
-                        l.stroke(g, with: .color(.riso), lineWidth: 1.6 * k)
-                        for (rx, ry) in [(56.0, 42.0), (36, 26), (16, 11)] {
+                        l.fill(Path(CGRect(x: 0, y: 0, width: s, height: s)), with: .color(Art.bg))
+                        Art.blocks(l, lines: lines, size: 400, k: k, gap: 8, colors: Art.buildings, edge: Art.edge, skip: hill)
+                        l.stroke(grid, with: .color(Art.street), lineWidth: 6 * k)
+                        l.fill(Path(CGRect(x: 136 * k, y: 136 * k, width: 128 * k, height: 128 * k)), with: .color(Art.grass))
+                        for (rx, ry) in [(54.0, 42.0), (35, 26), (16, 11)] {
                             l.stroke(Path(ellipseIn: CGRect(x: c.x - rx * k, y: c.y - ry * k, width: 2 * rx * k, height: 2 * ry * k)),
-                                     with: .color(.risoInk.opacity(0.7)), lineWidth: 1.4 * k)
+                                     with: .color(Art.edge.opacity(0.75)), lineWidth: 1.4 * k)
                         }
                         var straight = Path()
                         straight.move(to: .init(x: 128 * k, y: 272 * k)); straight.addLine(to: .init(x: 272 * k, y: 128 * k))
-                        l.stroke(straight, with: .color(.risoInk), style: StrokeStyle(lineWidth: 3 * k, lineCap: .round, dash: [1, 8 * k]))
-                        l.draw(Text("18% HILL").font(.system(size: 11 * k, weight: .heavy)).foregroundStyle(Color.risoInk),
-                               at: .init(x: c.x, y: 149 * k))
+                        l.stroke(straight, with: .color(Art.ink), style: StrokeStyle(lineWidth: 3 * k, lineCap: .round, dash: [1, 8 * k]))
+                        l.draw(Text("18% HILL").font(.system(size: 11 * k, weight: .heavy)).foregroundStyle(Art.ink),
+                               at: .init(x: c.x, y: 152 * k))
                     }
-                    ctx.stroke(ring, with: .color(.risoInk), lineWidth: 4 * k)
+                    ctx.stroke(ring, with: .color(Art.ink), lineWidth: 4 * k)
                 }
                 // the Even way: around the hill, on the flat
                 let route = Path { p in
                     p.move(to: .init(x: 128 * k, y: 272 * k)); p.addLine(to: .init(x: 272 * k, y: 272 * k)); p.addLine(to: .init(x: 272 * k, y: 128 * k))
                 }
-                route.trim(from: 0, to: drawn).stroke(Color.risoInk, style: StrokeStyle(lineWidth: 15 * k, lineCap: .round, lineJoin: .round))
+                route.trim(from: 0, to: drawn).stroke(Art.paper, style: StrokeStyle(lineWidth: 22 * k, lineCap: .round, lineJoin: .round))
+                route.trim(from: 0, to: drawn).stroke(Art.ink, style: StrokeStyle(lineWidth: 15 * k, lineCap: .round, lineJoin: .round))
                 route.trim(from: 0, to: drawn).stroke(Color.slopeEasy, style: StrokeStyle(lineWidth: 9 * k, lineCap: .round, lineJoin: .round))
                 LetterPin(letter: "A", size: 30 * k * 1.3, big: true).position(x: 128 * k, y: 272 * k)
                 LetterPin(letter: "B", size: 30 * k * 1.3, big: true).position(x: 272 * k, y: 128 * k)
-                RingBadge(text: "12", size: 26 * k, live: false)
+                RingBadge(text: "12", size: 26 * k, live: false, ink: Art.ink, paper: Art.bg)
                     .scaleEffect(badge ? 1 : 0.2)
                     .opacity(badge ? 1 : 0)
                     .position(polar(c, 138 * k, 40))
@@ -352,65 +407,69 @@ private struct WelcomeArt: View {
     }
 }
 
-/// The two modes in miniature: the paper ring around a route, or the dial ring of reach.
+/// The two modes in miniature: the ring around a route, or the dial ring of reach.
 private struct RingArt: View {
     let mode: Plan.Mode
 
     var body: some View {
         Canvas { ctx, size in
             let k = size.width / 96
-            func grid(_ color: Color, _ w: CGFloat) -> (Path, Color, CGFloat) {
-                var p = Path()
-                for x in [16.0, 32, 48, 64, 80] { p.move(to: .init(x: x * k, y: 0)); p.addLine(to: .init(x: x * k, y: 96 * k)) }
-                for y in [18.0, 36, 54, 72] { p.move(to: .init(x: 0, y: y * k)); p.addLine(to: .init(x: 96 * k, y: y * k)) }
-                return (p, color, w)
-            }
-            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.riso))
-            let g = grid(.risoPaper, 2.5)
-            ctx.stroke(g.0, with: .color(g.1), lineWidth: g.2 * k)
+            let xs: [CGFloat] = [16, 32, 48, 64, 80]
+            let grid = Art.grid(xs, size: 96, k: k)
+            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Art.bg))
+            Art.blocks(ctx, lines: xs, size: 96, k: k, gap: 1.6, colors: Art.washedBuildings, edge: Art.washedEdge)
+            ctx.stroke(grid, with: .color(Art.washedStreet), lineWidth: 1.6 * k)
             let ring = Path(ellipseIn: CGRect(x: 16 * k, y: 16 * k, width: 64 * k, height: 64 * k))
             ctx.drawLayer { l in
                 l.clip(to: ring)
-                l.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.risoPaper))
-                l.stroke(g.0, with: .color(.riso), lineWidth: 1.2 * k)
+                l.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Art.bg))
+                Art.blocks(l, lines: xs, size: 96, k: k, gap: 1.6, colors: Art.buildings, edge: Art.edge)
+                l.stroke(grid, with: .color(Art.street), lineWidth: 1.6 * k)
                 if mode == .route {
                     var r = Path()
-                    r.move(to: .init(x: 26 * k, y: 58 * k)); r.addLine(to: .init(x: 48 * k, y: 58 * k))
-                    r.addLine(to: .init(x: 48 * k, y: 36 * k)); r.addLine(to: .init(x: 66 * k, y: 36 * k))
-                    l.stroke(r, with: .color(.risoInk), style: StrokeStyle(lineWidth: 6 * k, lineCap: .round, lineJoin: .round))
-                    l.stroke(r, with: .color(.slopeEasy), style: StrokeStyle(lineWidth: 3 * k, lineCap: .round, lineJoin: .round))
+                    r.move(to: .init(x: 32 * k, y: 64 * k)); r.addLine(to: .init(x: 48 * k, y: 64 * k))
+                    r.addLine(to: .init(x: 48 * k, y: 32 * k)); r.addLine(to: .init(x: 64 * k, y: 32 * k))
+                    l.stroke(r, with: .color(Art.paper), style: StrokeStyle(lineWidth: 8 * k, lineCap: .round, lineJoin: .round))
+                    l.stroke(r, with: .color(Art.ink), style: StrokeStyle(lineWidth: 5 * k, lineCap: .round, lineJoin: .round))
+                    l.stroke(r, with: .color(.slopeEasy), style: StrokeStyle(lineWidth: 2.6 * k, lineCap: .round, lineJoin: .round))
                 } else {
                     var r = Path()
-                    for x in [32.0, 48, 64] { r.move(to: .init(x: x * k, y: 22 * k)); r.addLine(to: .init(x: x * k, y: 74 * k)) }
+                    for x in [32.0, 48] { r.move(to: .init(x: x * k, y: 22 * k)); r.addLine(to: .init(x: x * k, y: 74 * k)) }
                     for y in [32.0, 48, 64] { r.move(to: .init(x: 22 * k, y: y * k)); r.addLine(to: .init(x: 74 * k, y: y * k)) }
-                    l.stroke(r, with: .color(.risoInk), lineWidth: 1.8 * k)
+                    l.stroke(r, with: .color(.white), lineWidth: 3.4 * k)
+                    l.stroke(r, with: .color(Color(hex: 0x1D4ED8)), lineWidth: 1.8 * k)
+                    var d = Path(); d.move(to: .init(x: 64 * k, y: 26 * k)); d.addLine(to: .init(x: 64 * k, y: 70 * k))
+                    l.stroke(d, with: .color(Color(hex: 0x1D4ED8)), style: StrokeStyle(lineWidth: 1.8 * k, dash: [1 * k, 3 * k]))
                 }
             }
-            ctx.stroke(ring, with: .color(.risoInk), lineWidth: 2.5 * k)
+            ctx.stroke(ring, with: .color(Art.ink), lineWidth: 2.5 * k)
             func dot(_ x: CGFloat, _ y: CGFloat, _ fill: Color) {
                 let p = Path(ellipseIn: CGRect(x: (x - 5) * k, y: (y - 5) * k, width: 10 * k, height: 10 * k))
-                ctx.fill(p, with: .color(fill)); ctx.stroke(p, with: .color(.risoInk), lineWidth: 1.5 * k)
+                ctx.fill(p, with: .color(fill)); ctx.stroke(p, with: .color(Art.ink), lineWidth: 1.5 * k)
             }
-            if mode == .route { dot(26, 58, .white); dot(66, 36, .brand) } else { dot(48, 48, .white) }
-            let b = Path(ellipseIn: CGRect(x: 60 * k, y: 16 * k, width: 20 * k, height: 20 * k))
-            ctx.fill(b, with: .color(.risoInk))
-            ctx.draw(Text(mode == .route ? "12" : "10").font(.system(size: 9 * k, weight: .heavy)).foregroundStyle(Color.risoPaper),
-                     at: .init(x: 70 * k, y: 26 * k))
+            if mode == .route { dot(32, 64, .white); dot(64, 32, .brand) } else { dot(48, 48, .white) }
+            let b = Path(ellipseIn: CGRect(x: 62 * k, y: 14 * k, width: 20 * k, height: 20 * k))
+            ctx.fill(b, with: .color(Art.ink))
+            ctx.draw(Text(mode == .route ? "12" : "10").font(.system(size: 9 * k, weight: .heavy)).foregroundStyle(Art.bg),
+                     at: .init(x: 72 * k, y: 24 * k))
         }
         .overlay(Rectangle().stroke(Color.ink, lineWidth: 2))
         .accessibilityHidden(true)
     }
 }
 
-/// A few blocks printed like the map.
+/// A few blocks of the city, the way the map draws them.
 private struct StreetGrid: View {
     var body: some View {
         Canvas { ctx, size in
-            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.riso))
-            var p = Path()
-            for f in [0.2, 0.4, 0.6, 0.8] { p.move(to: .init(x: size.width * f, y: 0)); p.addLine(to: .init(x: size.width * f, y: size.height)) }
-            for f in [0.25, 0.5, 0.75] { p.move(to: .init(x: 0, y: size.height * f)); p.addLine(to: .init(x: size.width, y: size.height * f)) }
-            ctx.stroke(p, with: .color(.risoPaper), lineWidth: 7)
+            let lines: [CGFloat] = [20, 40, 60, 80]
+            // drawn on a 100 x 100 grid, stretched to the card
+            var t = ctx
+            t.scaleBy(x: size.width / 100, y: size.height / 100)
+            t.fill(Path(CGRect(x: 0, y: 0, width: 100, height: 100)), with: .color(Art.bg))
+            Art.blocks(t, lines: lines, size: 100, k: 1, gap: 2.2, colors: Art.buildings, edge: Art.edge) { i, j in i == 3 && j == 3 }
+            t.fill(Path(CGRect(x: 62, y: 62, width: 16, height: 16)), with: .color(Art.grass))
+            t.stroke(Art.grid(lines, size: 100, k: 1), with: .color(Art.street), lineWidth: 2.4)
         }
     }
 }

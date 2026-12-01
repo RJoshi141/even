@@ -104,6 +104,8 @@ private struct MapMarks: View {
                 let angle = badgeAngle(ring)
                 let badge = max(18, min(26, ring.radius / 8))
                 RingRim(center: ring.center, radius: ring.radius, angle: angle, labels: labels, badgeSize: badge)
+                Color.clear.frame(width: ring.radius * 2, height: ring.radius * 2)
+                    .tourTarget(.ring).position(ring.center).allowsHitTesting(false)
                 curbMarkers
                 gapPin
                 stationMarks(near: polar(ring.center, ring.radius, angle))
@@ -264,6 +266,7 @@ private struct MapMarks: View {
     private func pin(_ which: Plan.Which) -> some View {
         let place = which == .origin ? plan.origin : plan.destination
         LetterPin(letter: which == .origin ? "A" : "B", size: 30, big: true)
+            .modifier(TourPin(on: which == .origin))
             .position(controller.point(for: place.point))
             .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .named("map"))
                 .onChanged { v in plan.drag(which, to: controller.coordinate(at: v.location)) }
@@ -322,5 +325,13 @@ private struct StationDot: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(station.reached ? "\(station.station.name), \(station.minutes ?? 0) minutes away" : "\(station.station.name), out of reach")
+    }
+}
+
+/// The tour points at pin A.
+private struct TourPin: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on { content.tourTarget(.pin) } else { content }
     }
 }

@@ -3,9 +3,10 @@ import SwiftUI
 // Small shared pieces: A and B, the wordmark, curb markers, and the animated mobility icons.
 
 extension Color {
-    static let riso = Color(Riso.orange)
-    static let risoPaper = Color(Riso.paper)
-    static let risoInk = Color(Riso.ink)
+    /// the map's ground, and the ink and paper drawn over it; they follow the map style in use
+    static var riso: Color { Color(Riso.band) }
+    static var risoPaper: Color { Color(Riso.paper) }
+    static var risoInk: Color { Color(Riso.ink) }
     static let darkPanel = Color(red: 21 / 255, green: 18 / 255, blue: 15 / 255)
     static let darkRaised = Color(red: 35 / 255, green: 32 / 255, blue: 28 / 255)
     static let darkLine = Color.white.opacity(0.14)
