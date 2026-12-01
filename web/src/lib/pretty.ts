@@ -37,9 +37,9 @@ export const PALETTES: Record<'peach' | 'auburn' | 'citrus' | 'midnight', Palett
     name: 'Citrus', bg: '#EAE2B7', buildings: ['#FFFF3F', '#F4D58D', '#F5CB5C'], edge: '#2F3737',
     water: '#007F5F', waterEdge: '#2F3737', grass: '#55A630', grassDots: '#80B918', wood: '#80B918', street: '#FFFFFF',
   },
-  // not from prettymaps: a dark editor theme, near-black ground with the bright syntax colours
+  // not from prettymaps: a dark editor theme, near-black ground with muted syntax colours
   midnight: {
-    name: 'Midnight', bg: '#0D0E12', buildings: ['#5B8CFF', '#F5B13D', '#A78BFA', '#3FC1B0', '#E5566B'], edge: '#0D0E12',
+    name: 'Midnight', bg: '#0D0E12', buildings: ['#5470A8', '#B8975A', '#8274B0', '#4C8F88', '#A8616E'], edge: '#0D0E12',
     water: '#0F2A3D', waterEdge: '#1E4A6B', waterDots: '#2C6A94', grass: '#14322A', wood: '#1B4536', street: '#2B2F3A',
     dark: true, text: '#C9CED9',
   },

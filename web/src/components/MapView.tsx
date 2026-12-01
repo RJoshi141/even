@@ -58,7 +58,7 @@ const pinHtml = (letter: 'A' | 'B') =>
   `<span class="pin big ${letter === 'B' ? 'b' : ''}" style="--size:30px">${letter}</span>`
 
 // manual wheelchair glyph, the same one as the profile picker
-const GAP_ICON = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.4" '
+const GAP_ICON = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" '
   + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="4" r="2"/>'
   + '<path d="M12 7.5v5.5h5l2.5 5.5"/><path d="M12 10h4"/><path d="M8.5 10.6a5.5 5.5 0 1 0 7.2 7.1"/></svg>'
 

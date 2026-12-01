@@ -437,7 +437,7 @@ a { color: inherit; }
 }
 .mk-gap {
   width: 30px; height: 30px; display: grid; place-items: center;
-  background: var(--riso-paper); border: 2.5px solid var(--ink); box-shadow: 3px 3px 0 var(--ink);
+  background: var(--riso-paper); color: var(--riso-ink); border: 2.5px solid var(--riso-ink); box-shadow: 3px 3px 0 var(--ink);
 }
 .mk-hover {
   width: 18px; height: 18px; border-radius: 50%;
