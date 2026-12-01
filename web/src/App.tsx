@@ -6,6 +6,7 @@ import { REACH_MAX, REACH_MIN, reachVerb, type ReachStation } from './components
 import type { Knob, RingLabels } from './components/Ring'
 import { Onboarding } from './components/Onboarding'
 import { InspectCard, Legend, MapButtons } from './components/Panels'
+import { Tour } from './components/Tour'
 import { isLook, type MapLook } from './lib/pretty'
 import { PlaceSearch } from './components/PlaceSearch'
 import { Journey, Planner, ReachAnswer, RouteAnswer } from './components/Planner'
@@ -75,6 +76,9 @@ export default function App() {
   const shared = useMemo(fromUrl, [])
   const stored = read('preset')
   const [onboarded, setOnboarded] = useState(() => read('onboarded') === '1' || !!(shared.origin && shared.destination))
+  // the map tour runs once, the first time the map opens after the intro
+  const [touring, setTouring] = useState(false)
+  const endTour = () => { setTouring(false); write('toured', '1') }
   const [preset, setPresetState] = useState<PresetName>(shared.preset ?? (isPreset(stored) ? stored : 'manual_wheelchair'))
   const [origin, setOrigin] = useState<Place>(shared.origin ?? CIVIC_CENTER)
   const [destination, setDestination] = useState<Place>(shared.destination ?? SUGGESTIONS[1])
@@ -349,6 +353,7 @@ export default function App() {
         if (start) setOrigin({ name: 'Current location', point: start })
         setOnboarded(true)
         refit()
+        if (read('toured') !== '1') setTimeout(() => setTouring(true), 1400) // once the map and ring are drawn
       }} />
     )
   }
@@ -449,6 +454,7 @@ export default function App() {
           </div>
         )}
         {search && <div style={{ position: 'fixed', inset: 0, zIndex: 40 }}>{search}</div>}
+        {touring && <Tour onDone={endTour} />}
       </div>
     )
   }
@@ -483,6 +489,7 @@ export default function App() {
           <span>Routed in your browser from OpenStreetMap, DataSF and USGS data.</span>
           <span style={{ display: 'flex', gap: 10, flex: 'none' }}>
             <button className="link-btn" style={{ fontSize: 'inherit', padding: 0 }} onClick={setUpAgain}>Intro</button>
+            <button className="link-btn" style={{ fontSize: 'inherit', padding: 0 }} onClick={() => setTouring(true)}>Tour</button>
             <a href={CASE_STUDY} target="_blank" rel="noreferrer">Case study</a>
             <a href={REPO} target="_blank" rel="noreferrer">Code</a>
           </span>
@@ -513,6 +520,7 @@ export default function App() {
         </div>
         {inspectCard && <div className="float-bottom">{inspectCard}</div>}
       </main>
+      {touring && <Tour onDone={endTour} />}
     </div>
   )
 }

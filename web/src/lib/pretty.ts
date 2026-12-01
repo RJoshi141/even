@@ -52,7 +52,7 @@ export const LOOKS: MapLook[] = ['peach', 'auburn', 'citrus', 'midnight'] // the
 export const isLook = (v: unknown): v is MapLook => LOOKS.includes(v as MapLook)
 
 /** Mixes a hex colour toward another: t = 0 keeps it, 1 is all `to`. */
-function mix(hex: string, to: string, t: number) {
+export function mix(hex: string, to: string, t: number) {
   const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
   const [a, b] = [p(hex), p(to)]
   return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, '0')).join('')

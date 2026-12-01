@@ -901,7 +901,7 @@ button.pl-row:hover { background: #fff; }
   display: flex; align-items: center; justify-content: center;
   background: var(--paper-deep); border-right: 2px solid var(--ink);
 }
-.ob-num { font-family: 'Anybody', var(--font); font-weight: 850; font-size: 12px; color: var(--riso); }
+.ob-num { font-family: 'Anybody', var(--font); font-weight: 850; font-size: 12px; color: #E9724C; }
 .ob-card h2 { margin: 2px 0 6px; font-size: 17px; text-transform: uppercase; letter-spacing: 0.06em; }
 .ob-card p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.45; }
 .ob-card p b { color: var(--ink); }
@@ -930,7 +930,7 @@ kbd { font-family: var(--font); font-weight: 800; font-size: 13px; height: 26px;
 .ob-mode-t { display: block; font-family: 'Anybody', var(--font); font-weight: 850; font-size: 20px; text-transform: uppercase; letter-spacing: 0.02em; }
 .ob-mode-d { display: block; font-size: 14px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
 
-.ob-coverage { margin: 18px 0 0; font-size: 14.5px; max-width: 30em; padding: 10px 12px; border-left: 5px solid var(--riso); background: rgb(255 106 19 / 0.08); }
+.ob-coverage { margin: 18px 0 0; font-size: 14.5px; max-width: 30em; padding: 10px 12px; border-left: 5px solid #E9724C; background: rgb(233 114 76 / 0.1); }
 
 .ob-back { display: flex; align-items: center; gap: 12px; padding: 0 0 26px; font-size: 13px; }
 
@@ -966,12 +966,12 @@ kbd { font-family: var(--font); font-weight: 800; font-size: 13px; height: 26px;
 .welcome-art { display: flex; justify-content: center; }
 .wa {
   width: 100%; max-width: 460px; aspect-ratio: 1; display: block;
-  border: 2px solid var(--ink); box-shadow: var(--shadow-lg); background: var(--riso);
+  border: 2px solid var(--ink); box-shadow: var(--shadow-lg); background: #F2F4CB;
 }
 .wa-tag { font-family: 'Anybody', var(--font); font-weight: 850; font-size: 11px; letter-spacing: 0.12em; fill: var(--riso-ink); paint-order: stroke; stroke: var(--riso-paper); stroke-width: 4px; }
 .wa-rim-text { font-family: 'Anybody', var(--font); font-weight: 850; font-stretch: 90%; font-size: 17px; letter-spacing: 0.06em; fill: var(--riso-ink); }
 .wa-letter { font-family: var(--font); font-weight: 700; font-size: 15px; fill: var(--riso-ink); }
-.wa-badge-num { font-family: 'Anybody', var(--font); font-weight: 850; font-stretch: 112%; font-size: 24px; fill: var(--riso-paper); }
+.wa-badge-num { font-family: 'Anybody', var(--font); font-weight: 850; font-stretch: 112%; font-size: 24px; fill: #F2F4CB; }
 
 .wa-paper { animation: wa-open 0.7s cubic-bezier(.2,.8,.3,1) 0.1s both; transform-box: view-box; transform-origin: 200px 200px; }
 .wa-rim { animation: wa-open 0.7s cubic-bezier(.2,.8,.3,1) 0.1s both; transform-box: view-box; transform-origin: 200px 200px; }
@@ -1378,3 +1378,31 @@ button.pl-row:hover { box-shadow: none; }
 .look-row:hover { background: var(--paper-deep); }
 .look-row[aria-checked='true'] { background: var(--brand-soft); }
 .look-row[aria-checked='true']::after { content: '✓'; margin-left: auto; color: var(--brand); font-weight: 800; }
+
+/* ---------- the map tour: a soft spotlight and a card beside it ---------- */
+.tour { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
+.tour-spot {
+  position: fixed; border-radius: 6px; pointer-events: none;
+  box-shadow: 0 0 0 3px var(--brand), 0 0 0 9999px rgb(12 11 10 / 0.55);
+  transition: left 0.35s cubic-bezier(.3,.8,.3,1), top 0.35s cubic-bezier(.3,.8,.3,1), width 0.35s cubic-bezier(.3,.8,.3,1), height 0.35s cubic-bezier(.3,.8,.3,1), border-radius 0.35s;
+}
+.tour-spot.round { border-radius: 50%; }
+.tour-card {
+  position: fixed; width: 300px; padding: 16px 16px 14px; pointer-events: auto;
+  background: var(--paper); color: var(--ink);
+  transition: left 0.35s cubic-bezier(.3,.8,.3,1), top 0.35s cubic-bezier(.3,.8,.3,1);
+}
+.tour-head { display: flex; align-items: center; justify-content: space-between; }
+.tour-count { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; color: var(--muted); }
+.tour-x { border: 0; background: none; padding: 4px; color: var(--muted); display: grid; place-items: center; }
+.tour-x:hover { color: var(--ink); }
+.tour-card h2 { margin: 6px 0 6px; font-family: 'Anybody', var(--font); font-weight: 850; font-size: 18px; text-transform: uppercase; letter-spacing: 0.03em; animation: fade 0.25s ease; }
+.tour-card p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-soft); animation: fade 0.25s ease; }
+.tour-dots { display: flex; gap: 5px; margin: 14px 0 12px; }
+.tour-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--hairline); transition: background-color 0.2s, width 0.2s; }
+.tour-dots i.done { background: var(--ink); }
+.tour-dots i.on { width: 20px; border-radius: 4px; background: var(--brand); }
+.tour-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tour-actions .btn.primary { min-height: 40px; }
+.app.mobile .tour-card { width: min(300px, calc(100vw - 24px)); }
+@media (prefers-reduced-motion: reduce) { .tour-spot, .tour-card { transition: none; } }

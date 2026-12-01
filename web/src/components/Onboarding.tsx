@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, LocateFixed, MapPin } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { PRESET_COPY, PRESET_ORDER, PRESETS } from '../lib/presets'
 import { COVERAGE, inCoverage } from '../lib/places'
+import { mix, PALETTES } from '../lib/pretty'
 import type { Point, PresetName } from '../lib/types'
 import { CurbMarker, LetterPin, PresetIcon, Wordmark } from './icons'
 
@@ -285,71 +286,113 @@ export function Onboarding({ initial, onFinish }: {
   )
 }
 
-/** A few blocks printed like the map: orange ground, paper streets, a halftone park. */
+// ---------- the pictures, drawn in the map's own Peach palette ----------
+
+const P = PALETTES.peach
+const wash = (hex: string) => mix(hex, P.bg, 0.62) // outside the ring, like the map
+const OUT = { bg: P.bg, street: wash(P.street), edge: wash(P.edge), b: P.buildings.map(wash) }
+const IN = { bg: P.bg, street: P.street, edge: P.edge, b: P.buildings }
+
+/**
+ * City blocks between the streets, each split into a few buildings, coloured by a fixed shuffle so
+ * every render looks the same. `skip` leaves a cell empty (a park, or the hill).
+ */
+function Blocks({ lines, size, look, gap, skip }: {
+  lines: number[]; size: number; look: typeof IN; gap: number; skip?: (cx: number, cy: number) => boolean
+}) {
+  const edges = [0, ...lines, size]
+  const out: React.ReactNode[] = []
+  let k = 0
+  for (let i = 0; i < edges.length - 1; i++) {
+    for (let j = 0; j < edges.length - 1; j++) {
+      if (skip?.(i, j)) continue
+      const x0 = edges[i] + gap, x1 = edges[i + 1] - gap, y0 = edges[j] + gap, y1 = edges[j + 1] - gap
+      if (x1 - x0 < 2 || y1 - y0 < 2) continue
+      // two or three buildings per block, split one way or the other
+      const parts = 2 + ((i * 7 + j * 3) % 2)
+      const vertical = (i + j) % 2 === 0
+      for (let q = 0; q < parts; q++) {
+        const f0 = q / parts, f1 = (q + 1) / parts
+        const [bx0, bx1, by0, by1] = vertical
+          ? [x0 + (x1 - x0) * f0 + (q ? gap * 0.3 : 0), x0 + (x1 - x0) * f1, y0, y1]
+          : [x0, x1, y0 + (y1 - y0) * f0 + (q ? gap * 0.3 : 0), y0 + (y1 - y0) * f1]
+        out.push(<rect key={k} x={bx0} y={by0} width={bx1 - bx0} height={by1 - by0}
+          fill={look.b[(k * 5 + i + j * 2) % look.b.length]} stroke={look.edge} strokeWidth={gap * 0.18} />)
+        k++
+      }
+    }
+  }
+  return <>{out}</>
+}
+
+/** A few blocks of the city, the way the map draws them. */
 function StreetGrid() {
+  const lines = [20, 40, 60, 80]
   return (
     <svg aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} preserveAspectRatio="none" viewBox="0 0 100 100">
-      <defs>
-        <pattern id="art-dots" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <circle cx="1.1" cy="1.1" r="0.45" fill="var(--riso-paper)" />
-        </pattern>
-      </defs>
-      <rect width="100" height="100" fill="var(--riso)" />
-      <rect x="61" y="52" width="18" height="22" fill="url(#art-dots)" />
-      {[20, 40, 60, 80].map((x) => <line key={`x${x}`} x1={x} x2={x} y1={0} y2={100} stroke="var(--riso-paper)" strokeWidth={2.4} />)}
-      {[25, 50, 75].map((y) => <line key={`y${y}`} x1={0} x2={100} y1={y} y2={y} stroke="var(--riso-paper)" strokeWidth={3} />)}
+      <rect width="100" height="100" fill={IN.bg} />
+      <Blocks lines={lines} size={100} look={IN} gap={2.2} skip={(i, j) => i === 3 && j === 3} />
+      <rect x="62" y="62" width="16" height="16" fill={P.grass} stroke={IN.edge} strokeWidth="0.4" />
+      <g stroke={IN.street} strokeWidth={2.4}>
+        {lines.map((x) => <line key={`x${x}`} x1={x} x2={x} y1={0} y2={100} />)}
+        {lines.map((y) => <line key={`y${y}`} x1={0} x2={100} y1={y} y2={y} />)}
+      </g>
     </svg>
   )
 }
 
-/** The two modes in miniature: the paper ring around a route, or the dial ring of reach. */
+/** The two modes in miniature: the ring around a route, or the dial ring of reach. */
 function RingArt({ mode }: { mode: Mode }) {
   const id = `ring-${mode}`
+  const xs = [16, 32, 48, 64, 80]
   const grid = (color: string, w: number) => (
-    <>
-      {[16, 32, 48, 64, 80].map((x) => <line key={`x${x}`} x1={x} x2={x} y1={0} y2={96} stroke={color} strokeWidth={w} />)}
-      {[18, 36, 54, 72].map((y) => <line key={`y${y}`} x1={0} x2={96} y1={y} y2={y} stroke={color} strokeWidth={w} />)}
-    </>
+    <g stroke={color} strokeWidth={w}>
+      {xs.map((x) => <line key={`x${x}`} x1={x} x2={x} y1={0} y2={96} />)}
+      {xs.map((y) => <line key={`y${y}`} x1={0} x2={96} y1={y} y2={y} />)}
+    </g>
   )
   return (
     <svg className="ob-ring" viewBox="0 0 96 96" width="96" height="96" aria-hidden="true">
       <defs><clipPath id={id}><circle cx="48" cy="48" r="32" /></clipPath></defs>
-      <rect width="96" height="96" fill="var(--riso)" />
-      {grid('var(--riso-paper)', 2.5)}
+      <rect width="96" height="96" fill={OUT.bg} />
+      <Blocks lines={xs} size={96} look={OUT} gap={1.6} />
+      {grid(OUT.street, 1.6)}
       <g clipPath={`url(#${id})`}>
-        <rect width="96" height="96" fill="var(--riso-paper)" />
-        {grid('var(--riso)', 1.2)}
+        <rect width="96" height="96" fill={IN.bg} />
+        <Blocks lines={xs} size={96} look={IN} gap={1.6} />
+        {grid(IN.street, 1.6)}
         {mode === 'route' ? (
           <>
-            <path d="M26 58H48V36H66" fill="none" stroke="var(--riso-ink)" strokeWidth="6" strokeLinejoin="round" strokeLinecap="round" />
-            <path d="M26 58H48V36H66" fill="none" stroke="var(--easy)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
-            <circle cx="48" cy="58" r="2.4" fill="var(--riso-ink)" stroke="var(--riso-paper)" />
+            <path d="M32 64H48V32H64" fill="none" stroke="#fcfbf8" strokeWidth="8" strokeLinejoin="round" strokeLinecap="round" />
+            <path d="M32 64H48V32H64" fill="none" stroke="var(--riso-ink)" strokeWidth="5" strokeLinejoin="round" strokeLinecap="round" />
+            <path d="M32 64H48V32H64" fill="none" stroke="var(--easy)" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" />
           </>
         ) : (
           <>
-            <path d="M48 20V76M20 48H76M32 26v44M64 26v44M26 32h44M26 64h44" stroke="var(--riso-ink)" strokeWidth="1.8" />
-            <path d="M64 26v44" stroke="var(--riso-paper)" strokeWidth="2" strokeDasharray="1 3" />
+            <path d="M48 20V76M20 48H76M32 26v44M26 32h44M26 64h44" stroke="#fff" strokeWidth="3.4" />
+            <path d="M48 20V76M20 48H76M32 26v44M26 32h44M26 64h44" stroke="#1D4ED8" strokeWidth="1.8" />
+            <path d="M64 26v44" stroke="#1D4ED8" strokeWidth="1.8" strokeDasharray="1 3" />
           </>
         )}
       </g>
       <circle cx="48" cy="48" r="32" fill="none" stroke="var(--riso-ink)" strokeWidth="2.5" />
       {mode === 'route' ? (
         <>
-          <circle cx="26" cy="58" r="5" fill="#fff" stroke="var(--riso-ink)" strokeWidth="1.5" />
-          <circle cx="66" cy="36" r="5" fill="var(--brand)" stroke="var(--riso-ink)" strokeWidth="1.5" />
+          <circle cx="32" cy="64" r="5" fill="#fff" stroke="var(--riso-ink)" strokeWidth="1.5" />
+          <circle cx="64" cy="32" r="5" fill="var(--brand)" stroke="var(--riso-ink)" strokeWidth="1.5" />
         </>
       ) : <circle cx="48" cy="48" r="5" fill="#fff" stroke="var(--riso-ink)" strokeWidth="1.5" />}
-      <g transform="translate(70 26)">
+      <g transform="translate(72 24)">
         <circle r="10" fill="var(--riso-ink)" />
-        <circle r="8" fill="none" stroke="var(--riso-paper)" strokeWidth="1.2" />
-        <text textAnchor="middle" dy="3.4" fontSize="9" fontWeight="800" fill="var(--riso-paper)" fontFamily="Anybody, var(--font)">{mode === 'route' ? '12' : '10'}</text>
+        <circle r="8" fill="none" stroke={P.bg} strokeWidth="1.2" />
+        <text textAnchor="middle" dy="3.4" fontSize="9" fontWeight="800" fill={P.bg} fontFamily="Anybody, var(--font)">{mode === 'route' ? '12' : '10'}</text>
       </g>
     </svg>
   )
 }
 
 /**
- * The welcome picture: one clean plate, the way the app looks. An orange map, the paper ring, a hill
+ * The welcome picture, the way the app looks: the city washed out, the ring in full colour, a hill
  * the straight line runs over, and the Even route drawing itself around it. The badge lands last.
  */
 function RouteArt() {
@@ -360,48 +403,53 @@ function RouteArt() {
     }
     return `M${p(from)}A${r} ${r} 0 0 ${to > from ? 1 : 0} ${p(to)}`
   }
+  const lines = [54, 128, 200, 272, 346]
+  const streets = (color: string, w: number) => (
+    <g stroke={color} strokeWidth={w}>
+      {lines.map((v) => <line key={`v${v}`} x1={v} x2={v} y1="0" y2="400" />)}
+      {lines.map((v) => <line key={`h${v}`} y1={v} y2={v} x1="0" x2="400" />)}
+    </g>
+  )
+  // the hill takes the four blocks around the middle; a park in the corner
+  const hill = (i: number, j: number) => (i === 2 || i === 3) && (j === 2 || j === 3)
   return (
     <div className="art welcome-art reveal" style={{ animationDelay: '0.2s' }} aria-hidden="true">
       <svg viewBox="0 0 400 400" className="wa">
         <defs>
           <clipPath id="wa-in"><circle cx="200" cy="200" r="138" /></clipPath>
-          <pattern id="wa-dots" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <circle cx="2.5" cy="2.5" r="1" fill="var(--riso-paper)" />
-          </pattern>
           <path id="wa-top" d={ring(150, -125, -59)} />
           <path id="wa-right" d={ring(150, -31, 62)} />
           <path id="wa-band-a" d={ring(156, -114, -64)} />
           <path id="wa-band-b" d={ring(156, -27, 58)} />
         </defs>
 
-        {/* the orange plate: paper streets, a halftone park */}
-        <rect width="400" height="400" fill="var(--riso)" />
-        <rect x="292" y="292" width="74" height="74" fill="url(#wa-dots)" />
-        <g stroke="var(--riso-paper)" strokeWidth="5">
-          {[54, 128, 200, 272, 346].map((v) => <line key={`v${v}`} x1={v} x2={v} y1="0" y2="400" />)}
-          {[54, 128, 200, 272, 346].map((v) => <line key={`h${v}`} y1={v} y2={v} x1="0" x2="400" />)}
-        </g>
+        {/* the city outside the ring, washed out */}
+        <rect width="400" height="400" fill={OUT.bg} />
+        <Blocks lines={lines} size={400} look={OUT} gap={8} skip={(i, j) => i === 5 && j === 5} />
+        <rect x="355" y="355" width="45" height="45" fill={wash(P.grass)} />
+        {streets(OUT.street, 6)}
 
-        {/* the paper plate inside the ring: orange streets, a hill drawn as contours */}
+        {/* inside the ring, in full colour; the hill is a green with contours */}
         <g clipPath="url(#wa-in)" className="wa-paper">
-          <rect width="400" height="400" fill="var(--riso-paper)" />
-          <g stroke="var(--riso)" strokeWidth="1.6">
-            {[54, 128, 200, 272, 346].map((v) => <line key={`v${v}`} x1={v} x2={v} y1="0" y2="400" />)}
-            {[54, 128, 200, 272, 346].map((v) => <line key={`h${v}`} y1={v} y2={v} x1="0" x2="400" />)}
-          </g>
-          <g fill="none" stroke="var(--riso-ink)" strokeWidth="1.4" opacity="0.7">
-            <ellipse cx="200" cy="200" rx="56" ry="42" />
-            <ellipse cx="200" cy="200" rx="36" ry="26" />
+          <rect width="400" height="400" fill={IN.bg} />
+          <Blocks lines={lines} size={400} look={IN} gap={8} skip={hill} />
+          <rect x="136" y="136" width="128" height="128" fill={P.grass} stroke={IN.edge} strokeWidth="1.5" />
+          {streets(IN.street, 6)}
+          <rect x="136" y="136" width="128" height="128" fill={P.grass} />
+          <g fill="none" stroke={IN.edge} strokeWidth="1.4" opacity="0.75">
+            <ellipse cx="200" cy="200" rx="54" ry="42" />
+            <ellipse cx="200" cy="200" rx="35" ry="26" />
             <ellipse cx="200" cy="200" rx="16" ry="11" />
           </g>
-          <text x="200" y="149" textAnchor="middle" className="wa-tag">18% HILL</text>
+          <text x="200" y="152" textAnchor="middle" className="wa-tag">18% HILL</text>
           {/* the obvious way: straight over the top */}
           <line className="art-shortcut" x1="128" y1="272" x2="272" y2="128" stroke="var(--riso-ink)" strokeWidth="3" strokeDasharray="1 8" strokeLinecap="round" />
           {/* the Even way: around the hill, on the flat */}
+          <path className="art-route" d="M128 272H272V128" fill="none" stroke="#fcfbf8" strokeWidth="22" strokeLinecap="round" strokeLinejoin="round" pathLength={1} />
           <path className="art-route" d="M128 272H272V128" fill="none" stroke="var(--riso-ink)" strokeWidth="15" strokeLinecap="round" strokeLinejoin="round" pathLength={1} />
           <path className="art-route" d="M128 272H272V128" fill="none" stroke="var(--easy)" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" pathLength={1} />
           <rect className="wa-stop" x="194" y="266" width="12" height="12" fill="var(--riso-ink)" />
-          <circle className="wa-stop" cx="272" cy="272" r="6" fill="var(--riso-ink)" stroke="var(--riso-paper)" strokeWidth="2.5" />
+          <circle className="wa-stop" cx="272" cy="272" r="6" fill="var(--riso-ink)" stroke="#fcfbf8" strokeWidth="2.5" />
           <rect className="wa-stop" x="266" y="194" width="12" height="12" fill="var(--riso-ink)" />
         </g>
 
@@ -409,8 +457,8 @@ function RouteArt() {
 
         {/* words on the rim, with a clear band behind them */}
         <g className="wa-words">
-          <use href="#wa-band-a" stroke="var(--riso)" strokeWidth="21" fill="none" />
-          <use href="#wa-band-b" stroke="var(--riso)" strokeWidth="21" fill="none" />
+          <use href="#wa-band-a" stroke={P.bg} strokeWidth="21" fill="none" />
+          <use href="#wa-band-b" stroke={P.bg} strokeWidth="21" fill="none" />
           <text className="wa-rim-text"><textPath href="#wa-top" startOffset="50%" textAnchor="middle">FITS YOU</textPath></text>
           <text className="wa-rim-text"><textPath href="#wa-right" startOffset="50%" textAnchor="middle">MIN · 0.4 MI</textPath></text>
         </g>
@@ -430,7 +478,7 @@ function RouteArt() {
         {/* the badge lands once the route has drawn */}
         <g className="wa-badge" transform="translate(102 102)">
           <circle r="31" fill="var(--riso-ink)" />
-          <circle r="26.5" fill="var(--riso-paper)" />
+          <circle r="26.5" fill={P.bg} />
           <circle r="23.5" fill="var(--riso-ink)" />
           <text textAnchor="middle" dy="8" className="wa-badge-num">12</text>
         </g>
