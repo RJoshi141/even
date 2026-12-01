@@ -119,11 +119,6 @@ extension Preset {
         }
     }
 
-    /// icon for menus and lists; the walker uses our own cane glyph (Assets: CaneUser)
-    var icon: Image {
-        self == .walker ? Image("CaneUser") : Image(systemName: symbol)
-    }
-
     var symbol: String {
         switch self {
         case .manualWheelchair: "figure.roll"

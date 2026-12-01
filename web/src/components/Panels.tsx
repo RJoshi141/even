@@ -1,100 +1,10 @@
-import { ArrowUpDown, Check, Layers, List, Palette, RotateCcw, Scan, X } from 'lucide-react'
+import { Layers, List, Palette, Scan, X } from 'lucide-react'
 import { useState } from 'react'
 import { LOOKS, PALETTES, type MapLook } from '../lib/pretty'
-import { PRESET_COPY, PRESET_ORDER, PRESETS } from '../lib/presets'
+import { PRESET_COPY } from '../lib/presets'
 import { distance, percent } from '../lib/format'
 import type { InspectResponse, PresetName, Profile } from '../lib/types'
 import { CurbMarker, LetterPin, PresetIcon } from './icons'
-import { BackButton } from './Planner'
-
-// ---------- from / to ----------
-
-export function PlacesCard({ origin, destination, onEdit, onSwap, backTo, onBack }: {
-  origin: string
-  destination: string
-  onEdit: (which: 'origin' | 'destination') => void
-  onSwap: () => void
-  backTo: { origin: string | null; destination: string | null }
-  onBack: (which: 'origin' | 'destination') => void
-}) {
-  return (
-    <div className="places brutal">
-      <div className="places-rows">
-        <div className="place-line">
-          <button className="place-row" onClick={() => onEdit('origin')} aria-label={`From ${origin}. Search for a place`}>
-            <LetterPin letter="A" size={20} /><span className="name">{origin}</span>
-          </button>
-          {backTo.origin && <BackButton to={backTo.origin} letter="A" onClick={() => onBack('origin')} />}
-        </div>
-        <div className="places-rule" />
-        <div className="place-line">
-          <button className="place-row" onClick={() => onEdit('destination')} aria-label={`To ${destination}. Search for a place`}>
-            <LetterPin letter="B" size={20} /><span className="name">{destination}</span>
-          </button>
-          {backTo.destination && <BackButton to={backTo.destination} letter="B" onClick={() => onBack('destination')} />}
-        </div>
-      </div>
-      <button className="swap-btn" onClick={onSwap} aria-label="Swap start and destination" title="Swap">
-        <ArrowUpDown size={18} strokeWidth={2.5} />
-      </button>
-    </div>
-  )
-}
-
-// ---------- how you get around ----------
-
-/** Desktop: all four at once, so changing it is one click and the route redraws immediately. */
-export function ProfileSegmented({ preset, onChange }: { preset: PresetName; onChange: (p: PresetName) => void }) {
-  const p = PRESETS[preset]
-  return (
-    <div className="brutal">
-      <div className="profile-seg" role="radiogroup" aria-label="How you get around">
-        {PRESET_ORDER.map((name) => (
-          <button key={name} className="preset-host" role="radio" aria-checked={name === preset} onClick={() => onChange(name)}
-            title={PRESET_COPY[name].label} aria-label={`${PRESET_COPY[name].label}. ${PRESET_COPY[name].limits}`}>
-            <PresetIcon preset={name} size={22} active={name === preset} />
-            {PRESET_COPY[name].short}
-          </button>
-        ))}
-      </div>
-      <div className="profile-limits">
-        <span className="num"><strong>↑ {p.max_uphill}%</strong> · <strong>↓ {p.max_downhill}%</strong> max</span>
-        <span className="muted">{p.require_ramps ? 'No steps · ramps at every curb' : 'No steps · any curb'}</span>
-      </div>
-    </div>
-  )
-}
-
-/** Mobile: a list that opens beside the map controls, like the iOS app. */
-export function ProfilePanel({ preset, onChange, onSetUpAgain }: {
-  preset: PresetName
-  onChange: (p: PresetName) => void
-  onSetUpAgain: () => void
-}) {
-  return (
-    <div className="panel-list brutal">
-      <span className="label">How you get around</span>
-      <div role="radiogroup" aria-label="How you get around">
-        {PRESET_ORDER.map((name) => (
-          <button key={name} className="option preset-host" role="radio" aria-checked={name === preset} onClick={() => onChange(name)}
-            aria-label={`${PRESET_COPY[name].label}. ${PRESET_COPY[name].limits}`}>
-            <span className="ic"><PresetIcon preset={name} size={22} active={name === preset} /></span>
-            <span style={{ flex: 1 }}>
-              <span className="t" style={{ display: 'block' }}>{PRESET_COPY[name].label}</span>
-              <span className="d">{PRESET_COPY[name].blurb}</span>
-            </span>
-            {name === preset && <Check size={16} strokeWidth={3} />}
-          </button>
-        ))}
-      </div>
-      <div style={{ height: 1, background: 'var(--hairline)', margin: '6px 0' }} />
-      <button className="link-btn" style={{ textDecoration: 'none', display: 'flex', gap: 6, alignItems: 'center', padding: '4px 8px' }}
-        onClick={onSetUpAgain}>
-        <RotateCcw size={14} /> Set up again
-      </button>
-    </div>
-  )
-}
 
 // ---------- legend ----------
 
