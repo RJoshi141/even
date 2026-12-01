@@ -20,7 +20,9 @@ struct MapStage: View {
             controller.onTap = { plan.tap($0) }
             pushData()
             pushRing()
+            controller.liftChrome(above: insets)
         }
+        .onChange(of: insets.bottom) { controller.liftChrome(above: insets) }
         .onChange(of: plan.revision) { pushData() }
         .onChange(of: slopeLayer) { pushNetwork() }
         .onChange(of: ringKey) {

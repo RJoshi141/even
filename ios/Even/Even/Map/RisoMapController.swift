@@ -185,6 +185,14 @@ final class RisoMapController: NSObject, MLNMapViewDelegate {
 
     // MARK: camera
 
+    /// Keep the MapLibre logo and the ⓘ attribution button above the sign at the bottom.
+    /// Their margins count from the safe area, so take that out of the space the cards cover.
+    func liftChrome(above insets: UIEdgeInsets) {
+        let y = max(8, insets.bottom - outer.safeAreaInsets.bottom)
+        outer.logoViewMargins = CGPoint(x: 12, y: y)
+        outer.attributionButtonMargins = CGPoint(x: 12, y: y)
+    }
+
     private var pendingFit: (points: [[Double]], padding: UIEdgeInsets)?
 
     func fit(_ points: [[Double]], padding: UIEdgeInsets) {
