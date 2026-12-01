@@ -16,11 +16,10 @@ struct WayfindingSign: View {
             }
         }
         .padding(.horizontal, 14)
-        .padding(.top, 16)
+        .padding(.top, 14)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.darkPanel)
-        .overlay(alignment: .top) { Color.brand.frame(height: 5) }
         .clipShape(RoundedRectangle(cornerRadius: 18))
         .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
         .environment(\.colorScheme, .dark)
