@@ -325,6 +325,11 @@ export default function App() {
     } catch { /* clipboard blocked; the address bar has the same link */ }
   }
 
+  function startTour() {
+    setLegend(false)
+    setTouring(true)
+  }
+
   function setUpAgain() {
     write('onboarded', null)
     setProfileOpen(false)
@@ -427,7 +432,7 @@ export default function App() {
           <Journey {...planProps} />
         </div>
         <div className="controls">
-          {legend && <Legend look={look} profile={profile} mode={mode} />}
+          {legend && <Legend look={look} profile={profile} mode={mode} onTour={startTour} onIntro={() => { setLegend(false); setUpAgain() }} />}
           <MapButtons legend={legend} slope={slopeLayer}
             onLegend={() => setLegend(!legend)} onSlope={() => setSlopeLayer(!slopeLayer)} onFit={refit} look={look} onLook={pickLook} />
         </div>
@@ -514,7 +519,7 @@ export default function App() {
         )}
         {dragging && <div className="drag-hint brutal">Release to set the {pending.current?.which === 'origin' ? 'start' : 'destination'}</div>}
         <div className="controls">
-          {legend && <Legend look={look} profile={profile} mode={mode} />}
+          {legend && <Legend look={look} profile={profile} mode={mode} onTour={startTour} onIntro={() => { setLegend(false); setUpAgain() }} />}
           <MapButtons legend={legend} slope={slopeLayer} onLegend={() => setLegend(!legend)}
             onSlope={() => setSlopeLayer(!slopeLayer)} onFit={refit} look={look} onLook={pickLook} />
         </div>
