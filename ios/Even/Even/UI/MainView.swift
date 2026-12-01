@@ -9,7 +9,7 @@ struct MainView: View {
     @State private var expanded = false
     @AppStorage("onboarded") private var onboarded = true
     @State private var details = false
-    @State private var legend = false
+    @State private var panel: MapPanel?
     @State private var slope = false
     @State private var topH: CGFloat = 0
     @State private var bottomH: CGFloat = 0
@@ -32,13 +32,19 @@ struct MainView: View {
                     // map buttons down the right edge; the legend opens beside them
                     HStack(alignment: .top, spacing: 10) {
                         Spacer(minLength: 0)
-                        if legend {
-                            LegendCard(profile: plan.profile, mode: plan.mode)
-                                .transition(.scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
+                        Group {
+                            switch panel {
+                            case .legend: LegendCard(profile: plan.profile, mode: plan.mode)
+                            case .style: StyleCard(look: $look)
+                            case .help:
+                                HelpCard(onTour: { panel = nil; expanded = false; withAnimation(.snappy) { touring = true } },
+                                         onIntro: { panel = nil; withAnimation(.smooth(duration: 0.6)) { onboarded = false } })
+                            case nil: EmptyView()
+                            }
                         }
-                        MapButtons(legend: $legend.animation(.snappy), slope: $slope, look: $look, onFit: { plan.refit() },
-                                   onIntro: { withAnimation(.smooth(duration: 0.6)) { onboarded = false } },
-                                   onTour: { expanded = false; touring = true })
+                        .id(panel)
+                        .transition(.scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
+                        MapButtons(panel: $panel.animation(.snappy), slope: $slope, onFit: { plan.refit() })
                             .tourTarget(.tools)
                     }
                     .opacity(expanded ? 0 : 1)
@@ -76,7 +82,7 @@ struct MainView: View {
             }
         }
         .sheet(isPresented: $details) { DetailsSheet(plan: plan) }
-        .onChange(of: plan.mode) { legend = false }
+        .onChange(of: plan.mode) { if panel == .legend { panel = nil } }
         .onChange(of: plan.tapped == nil) { expanded = false }
         .onChange(of: editing == nil) { if editing == nil { expanded = false } }
         .animation(.snappy, value: plan.inspected != nil)

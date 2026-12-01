@@ -3,46 +3,35 @@ import UIKit
 
 // What sits on the map: the buttons, the legend, and the card for a tapped spot.
 
+/// The cards that open beside the map buttons; one at a time.
+enum MapPanel: Hashable { case legend, style, help }
+
 struct MapButtons: View {
-    @Binding var legend: Bool
+    @Binding var panel: MapPanel?
     @Binding var slope: Bool
-    @Binding var look: MapLook
     var onFit: () -> Void
-    var onIntro: () -> Void = {}
-    var onTour: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 0) {
-            button("list.bullet", "Legend", on: legend) { legend.toggle() }
-            Rectangle().fill(Color.risoInk).frame(height: 2)
+            toggle(.legend, "list.bullet", "Legend")
+            divider
             button("square.3.layers.3d", "Slope layer", on: slope) { slope.toggle() }
-            Rectangle().fill(Color.risoInk).frame(height: 2)
+            divider
             button("viewfinder", "Fit on screen", on: false, action: onFit)
-            Rectangle().fill(Color.risoInk).frame(height: 2)
-            Rectangle().fill(Color.risoInk).frame(height: 2)
-            styleMenu
-            Rectangle().fill(Color.risoInk).frame(height: 2)
-            Menu {
-                Button("Take the tour", systemImage: "hand.point.up.left", action: onTour)
-                Button("Replay the intro", systemImage: "sparkles", action: onIntro)
-            } label: { icon("questionmark", on: false) }
-            .accessibilityLabel("How Even works")
+            divider
+            toggle(.style, "paintpalette", "Map style")
+            divider
+            toggle(.help, "questionmark", "How Even works")
         }
         .frame(width: 44)
         .fixedSize()
         .brutal(fill: .risoPaper, shadow: 3)
     }
 
-    /// the map style, picked from a menu with a little swatch of each
-    private var styleMenu: some View {
-        Menu {
-            Picker("Map style", selection: $look) {
-                ForEach(MapLook.allCases) { l in
-                    Label { Text(l.name) } icon: { Image(uiImage: swatch(l)) }.tag(l)
-                }
-            }
-        } label: { icon("paintpalette", on: false) }
-        .accessibilityLabel("Map style: \(look.name)")
+    private var divider: some View { Rectangle().fill(Color.risoInk).frame(height: 2) }
+
+    private func toggle(_ p: MapPanel, _ name: String, _ label: String) -> some View {
+        button(name, label, on: panel == p) { panel = panel == p ? nil : p }
     }
 
     private func icon(_ name: String, on: Bool) -> some View {
@@ -61,6 +50,82 @@ struct MapButtons: View {
         .accessibilityLabel(label)
         .accessibilityAddTraits(on ? .isSelected : [])
         .sensoryFeedback(.selection, trigger: on)
+    }
+}
+
+/// A card beside the map buttons, in the legend's frame.
+private struct ChromeCard<Content: View>: View {
+    let title: String
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.evenFixed(11, .bold)).tracking(1.4).textCase(.uppercase)
+                .foregroundStyle(Color.risoInk.opacity(0.6)).padding(.top, 4)
+            content
+        }
+        .padding(14)
+        .frame(width: 236, alignment: .leading)
+        .brutal(fill: .risoPaper, shadow: 3)
+        .environment(\.colorScheme, .light)
+    }
+}
+
+/// Map style: a swatch for each palette, the current one ticked.
+struct StyleCard: View {
+    @Binding var look: MapLook
+
+    var body: some View {
+        ChromeCard(title: "Map style") {
+            ForEach(MapLook.allCases) { l in
+                Button { look = l } label: {
+                    HStack(spacing: 10) {
+                        Image(uiImage: swatch(l)).frame(width: 26)
+                        Text(l.name).font(.even(.footnote, .bold)).foregroundStyle(Color.risoInk)
+                        Spacer(minLength: 0)
+                        if look == l {
+                            Image(systemName: "checkmark").font(.system(size: 13, weight: .heavy))
+                                .foregroundStyle(Color.brand)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(look == l ? .isSelected : [])
+                .sensoryFeedback(.selection, trigger: look == l)
+            }
+        }
+    }
+}
+
+/// How Even works: the tour, or the intro again.
+struct HelpCard: View {
+    var onTour: () -> Void
+    var onIntro: () -> Void
+
+    var body: some View {
+        ChromeCard(title: "How Even works") {
+            row("hand.point.up.left", "Take the tour", "What each part of the map does", onTour)
+            row("sparkles", "Replay the intro", "The welcome screens and your limits", onIntro)
+        }
+    }
+
+    private func row(_ icon: String, _ t: String, _ d: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: icon).font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(Color.risoInk).frame(width: 26)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(t).font(.even(.footnote, .bold)).foregroundStyle(Color.risoInk)
+                    Text(d).font(.even(.caption2)).foregroundStyle(Color.risoInk.opacity(0.7))
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, 2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
