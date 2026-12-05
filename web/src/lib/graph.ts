@@ -38,6 +38,7 @@ export interface Graph {
   curb: (string | null)[]
   steepRamp: Uint8Array
   poorRamp: Uint8Array
+  estimated: Uint8Array   // sidewalk the pipeline filled in with no map or city data behind it
   surface: (string | null)[]
   name: (string | null)[]
   geomStart: Int32Array // edge i's points are xy[2*geomStart[i] .. 2*geomStart[i+1])
@@ -58,7 +59,7 @@ export function decodeGraph(f: GraphFile): Graph {
 
   const E = f.edges
   const length = new Float64Array(m), grade = new Float64Array(m)
-  const steepRamp = new Uint8Array(m), poorRamp = new Uint8Array(m)
+  const steepRamp = new Uint8Array(m), poorRamp = new Uint8Array(m), estimated = new Uint8Array(m)
   const kind: string[] = new Array(m), curb: (string | null)[] = new Array(m)
   const surface: (string | null)[] = new Array(m), name: (string | null)[] = new Array(m)
   const geomStart = new Int32Array(m + 1)
@@ -69,6 +70,7 @@ export function decodeGraph(f: GraphFile): Graph {
     curb[i] = E.curb[i] < 0 ? null : f.curbs[E.curb[i]]
     steepRamp[i] = E.flags[i] & 1
     poorRamp[i] = (E.flags[i] >> 1) & 1
+    estimated[i] = (E.flags[i] >> 2) & 1
     surface[i] = E.surface[i] < 0 ? null : f.surfaces[E.surface[i]]
     name[i] = E.name[i] < 0 ? null : f.names[E.name[i]]
     geomStart[i + 1] = geomStart[i] + E.gn[i]
@@ -104,7 +106,7 @@ export function decodeGraph(f: GraphFile): Graph {
   return {
     area: f.area, bbox: f.bbox, generated: f.generated, nodeCount: n, edgeCount: m,
     lon, lat, main: Uint8Array.from(f.nodes.main),
-    source, target, osm: Int32Array.from(E.osm), length, grade, kind, curb, steepRamp, poorRamp,
+    source, target, osm: Int32Array.from(E.osm), length, grade, kind, curb, steepRamp, poorRamp, estimated,
     surface, name, geomStart, xy, adjStart, adjEdge,
   }
 }

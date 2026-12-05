@@ -8,11 +8,14 @@ final class SidewalkGraph {
         struct Edges: Decodable {
             let s: [Int], t: [Int], osm: [Int], kind: [Int], len: [Int], grade: [Int]
             let curb: [Int], flags: [Int], surface: [Int], name: [Int], gn: [Int], g: [Int]
+            let street: [Int]?, side: [Int]?     // from name_edges.py, missing in older files
         }
         let kinds: [String]
         let curbs: [String]
         let surfaces: [String]
         let names: [String]
+        let streets: [String]?
+        let sides: [String]?
         let nodes: Nodes
         let edges: Edges
     }
@@ -33,6 +36,9 @@ final class SidewalkGraph {
     let curb: [String?]
     let steepRamp: [Bool]
     let poorRamp: [Bool]
+    let estimated: [Bool]        // sidewalk the pipeline filled in with no map or city data behind it
+    let street: [String?]        // street alongside a sidewalk, or the street a crosswalk crosses
+    let side: [String?]          // north | east | south | west side of that street
     let surface: [String?]
     let name: [String?]
     let geomStart: [Int]         // edge i's points are xy[2*geomStart[i] ..< 2*geomStart[i+1]]
@@ -47,7 +53,9 @@ final class SidewalkGraph {
     }
 
     static func loadBundled() throws -> SidewalkGraph {
-        guard let url = Bundle.main.url(forResource: "graph-sf-core", withExtension: "json") else { throw LoadError.missing }
+        // citywide graph first, the old Downtown/SoMa/Mission one as a fallback
+        guard let url = Bundle.main.url(forResource: "graph-sf", withExtension: "json")
+                ?? Bundle.main.url(forResource: "graph-sf-core", withExtension: "json") else { throw LoadError.missing }
         return try SidewalkGraph(data: Data(contentsOf: url))
     }
 
@@ -70,6 +78,10 @@ final class SidewalkGraph {
         curb = e.curb.map { $0 < 0 ? nil : f.curbs[$0] }
         steepRamp = e.flags.map { $0 & 1 != 0 }
         poorRamp = e.flags.map { ($0 >> 1) & 1 != 0 }
+        estimated = e.flags.map { ($0 >> 2) & 1 != 0 }
+        let streetNames = f.streets ?? [], sideNames = f.sides ?? []
+        street = e.street.map { $0.map { $0 < 0 ? nil : streetNames[$0] } } ?? Array(repeating: nil, count: m)
+        side = e.side.map { $0.map { $0 < 0 ? nil : sideNames[$0] } } ?? Array(repeating: nil, count: m)
         surface = e.surface.map { $0 < 0 ? nil : f.surfaces[$0] }
         name = e.name.map { $0 < 0 ? nil : f.names[$0] }
 

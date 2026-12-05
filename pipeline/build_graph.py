@@ -77,7 +77,8 @@ def build(ways, elev):
             else:
                 z0, z1 = elev(*pts[0]), elev(*pts[-1])
             grade = 0.0 if (length < TINY_M or kind == "elevator") else (z1 - z0) / length * 100
-            edges.append((node(pts[0]), node(pts[-1]), osm_id, kind, length, grade, pts))
+            edges.append((node(pts[0]), node(pts[-1]), osm_id, kind, length, grade, pts,
+                          tags.get("even:source", "osm")))
     return nodes, edges
 
 
@@ -107,11 +108,11 @@ def write(cur, nodes, edges, curbs):
     with cur.copy("COPY nodes (id, elev, geom) FROM STDIN") as cp:
         for nid, (pt, z) in nodes.items():
             cp.write_row((nid, z, f"SRID=4326;POINT({pt[0]} {pt[1]})"))
-    with cur.copy("COPY edges (source, target, osm_id, kind, length_m, grade, curb, steep_ramp, poor_ramp, geom) FROM STDIN") as cp:
-        for s, t, osm_id, kind, length, grade, pts in edges:
+    with cur.copy("COPY edges (source, target, osm_id, kind, length_m, grade, curb, steep_ramp, poor_ramp, geom, origin) FROM STDIN") as cp:
+        for s, t, osm_id, kind, length, grade, pts, origin in edges:
             curb, steep, poor = curbs.get(osm_id, (None, False, False)) if kind == "crossing" else (None, False, False)
             line = "SRID=4326;LINESTRING(" + ",".join(f"{x} {y}" for x, y in pts) + ")"
-            cp.write_row((s, t, osm_id, kind, length, grade, curb, bool(steep), bool(poor), line))
+            cp.write_row((s, t, osm_id, kind, length, grade, curb, bool(steep), bool(poor), line, origin))
 
 
 # routing costs for the demo. The API will build these from a user's profile.

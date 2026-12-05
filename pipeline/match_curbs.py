@@ -102,18 +102,24 @@ FROM (
     SELECT osm_id, 'end', ST_EndPoint(geom) FROM osm_ways WHERE kind = 'crossing'
 ) e
 LEFT JOIN LATERAL (
-    -- nearest OSM kerb node (KNN on the gist index, then a real-meters cutoff)
-    SELECT p.kerb FROM osm_points p
-    WHERE p.kind = 'kerb' AND ST_DWithin(p.geom::geography, e.pt::geography, {KERB_RADIUS_M})
-    ORDER BY p.geom <-> e.pt LIMIT 1
+    -- nearest OSM kerb node from the gist index first, then the real-meters cutoff on just that one.
+    -- (filtering on geography before ordering can't use the index: fine for one area, hours citywide)
+    SELECT n.kerb FROM (
+        SELECT p.kerb, p.geom FROM osm_points p
+        WHERE p.kind = 'kerb'
+        ORDER BY p.geom <-> e.pt LIMIT 1
+    ) n
+    WHERE ST_DWithin(n.geom::geography, e.pt::geography, {KERB_RADIUS_M})
 ) k ON true
 LEFT JOIN LATERAL (
     -- the corner of the nearest intersection that this end points toward
     SELECT c.*, a.angle
     FROM (
-        SELECT cr.cnn FROM curb_ramps cr
-        WHERE ST_DWithin(cr.geom::geography, e.pt::geography, {INTERSECTION_RADIUS_M})
-        ORDER BY cr.geom <-> e.pt LIMIT 1
+        SELECT n.cnn FROM (
+            SELECT cr.cnn, cr.geom FROM curb_ramps cr
+            ORDER BY cr.geom <-> e.pt LIMIT 1        -- index-backed nearest ramp
+        ) n
+        WHERE ST_DWithin(n.geom::geography, e.pt::geography, {INTERSECTION_RADIUS_M})
     ) x
     JOIN corners c ON c.cnn = x.cnn
     CROSS JOIN LATERAL (

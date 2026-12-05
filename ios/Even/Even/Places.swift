@@ -21,12 +21,12 @@ enum Places {
     ]
 }
 
-// the area the pipeline has data for (pipeline/areas.py "sf-core")
+// the area the pipeline has data for (pipeline/areas.py "sf")
 enum Coverage {
     static let region = MKCoordinateRegion(
-        center: .init(latitude: 37.7715, longitude: -122.4100),
-        span: .init(latitudeDelta: 0.047, longitudeDelta: 0.040))
-    static let description = "Downtown, SoMa and the Mission"
+        center: .init(latitude: 37.768, longitude: -122.436),
+        span: .init(latitudeDelta: 0.130, longitudeDelta: 0.162))
+    static let description = "San Francisco"
 
     static func contains(_ c: CLLocationCoordinate2D) -> Bool {
         abs(c.latitude - region.center.latitude) <= region.span.latitudeDelta / 2

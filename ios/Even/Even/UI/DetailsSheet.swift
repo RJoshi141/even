@@ -14,6 +14,7 @@ struct DetailsSheet: View {
                     if !route.reachesDestination, let gap = route.gapM {
                         note("It stops \(Format.distance(gap)) short of \(plan.destination.name): that's the closest point within your limits.")
                     }
+                    if !plan.transit.isEmpty { TransitSection(plan: plan) }
                     hills(route, res.profile)
                     watch(route, res)
                     stepList(route)

@@ -69,6 +69,9 @@ struct MovingPresetIcon: View {
     let preset: Preset
     var size: CGFloat = 22
     var active = false
+    /// replay the motion when the icon itself is tapped. Off by default: inside a Button the tap
+    /// would go to the icon and the button's own action would never run.
+    var replayOnTap = false
     @State private var start: Date?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -81,7 +84,8 @@ struct MovingPresetIcon: View {
         .onChange(of: active) { _, on in if on { play() } }
         .onChange(of: preset) { if active { play() } }
         .onAppear { if active { play() } }
-        .simultaneousGesture(TapGesture().onEnded { play() })
+        .simultaneousGesture(TapGesture().onEnded { play() }, including: replayOnTap ? .all : .none)
+        .allowsHitTesting(replayOnTap)
         .accessibilityHidden(true)
     }
 

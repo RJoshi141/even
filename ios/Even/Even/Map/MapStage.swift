@@ -47,9 +47,13 @@ struct MapStage: View {
             guard let r = plan.reach else { return nil }
             return (plan.origin.point, plan.ringDrag?.meters ?? r.radiusM)
         }
-        guard let route = plan.route else { return nil }
         var pts = [[plan.origin.point.lon, plan.origin.point.lat], [plan.destination.point.lon, plan.destination.point.lat]]
-        for s in route.segments { pts += s.coordinates }
+        if let j = plan.chosenJourney {
+            pts += j.allCoordinates
+        } else {
+            guard let route = plan.route else { return nil }
+            for s in route.segments { pts += s.coordinates }
+        }
         let lons = pts.map { $0[0] }, lats = pts.map { $0[1] }
         let c = [(lons.min()! + lons.max()!) / 2, (lats.min()! + lats.max()!) / 2]
         let far = pts.map { Geo.dist(c, $0) }.max() ?? 0
@@ -69,11 +73,18 @@ struct MapStage: View {
     // MARK: data into the map's sources
 
     private func pushData() {
-        let route = plan.mode == .route ? plan.route : nil
-        controller.setLines("route", (route?.segments ?? []).map { ($0.coordinates, ["slope": $0.slope.rawValue]) })
-        controller.setPoints("stops", (route?.steps ?? [])
+        let journey = plan.mode == .route ? plan.chosenJourney : nil
+        let route = plan.mode == .route && journey == nil ? plan.route : nil
+        let segments = journey?.walkSegments ?? route?.segments ?? []
+        let steps = journey?.walkSteps ?? route?.steps ?? []
+        controller.setLines("route", segments.map { ($0.coordinates, ["slope": $0.slope.rawValue]) })
+        controller.setPoints("stops", steps
             .filter { $0.maneuver != "start" && $0.maneuver != "arrive" }
             .map { ($0.coordinate, ["cross": $0.maneuver == "cross" ? "yes" : "no"]) })
+        // rides in their line's color, with a ring where you get on and off
+        let rides = journey?.ridePaths ?? []
+        controller.setLines("ride", rides.map { ($0.path, ["color": $0.color]) })
+        controller.setPoints("ride-stops", rides.flatMap { r in [r.path.first, r.path.last].compactMap { $0 }.map { ($0, [String: Any]()) } })
         if let route, !route.reachesDestination, let last = route.segments.last?.coordinates.last {
             controller.setLines("gap", [([last, [plan.destination.point.lon, plan.destination.point.lat]], [:])])
         } else {
@@ -109,6 +120,7 @@ private struct MapMarks: View {
                 Color.clear.frame(width: ring.radius * 2, height: ring.radius * 2)
                     .tourTarget(.ring).position(ring.center).allowsHitTesting(false)
                 curbMarkers
+                hillChips
                 gapPin
                 stationMarks(near: polar(ring.center, ring.radius, angle))
                 badgeView(labels.badge, size: badge, ring: ring)
@@ -140,13 +152,18 @@ private struct MapMarks: View {
                               after: "MIN · \(Format.distance(plan.ringDrag?.meters ?? r.radiusM).uppercased())",
                               opposite: "● \(n) \(n == 1 ? "STATION" : "STATIONS") · \(r.percent)% OF PATHS")
         }
+        if let j = plan.chosenJourney {
+            return RingLabels(badge: "\(j.minutes)", before: "BY TRANSIT",
+                              after: "MIN · LEAVE \(TransitFormat.clock(j.departs).uppercased())",
+                              opposite: j.rides.map { $0.line.agency == 1 ? "BART" : $0.line.short.uppercased() }.joined(separator: " → "))
+        }
         guard let route = plan.route else { return nil }
         let s = route.summary
         let ramps = s.steepRamps + s.poorRamps
         let issues = [ramps > 0 ? "■ \(ramps) RAMP\(ramps > 1 ? "S" : "") TO WATCH" : nil,
                       s.unknownCurbs > 0 ? "■ \(s.unknownCurbs) UNSURVEYED" : nil].compactMap { $0 }.joined(separator: "  ")
         return RingLabels(badge: "\(max(1, Int((s.durationS / 60).rounded())))",
-                          before: route.fitsProfile ? "FITS YOU" : "OVER YOUR LIMITS",
+                          before: !route.reachesDestination ? "GETS CLOSE" : route.fitsProfile ? "FITS YOU" : "OVER YOUR LIMITS",
                           after: "MIN · \(Format.distance(s.distanceM).uppercased())",
                           opposite: "UP \(String(format: "%.1f", s.maxUphill))% · DOWN \(String(format: "%.1f", s.maxDownhill))%"
                               + (issues.isEmpty ? "" : "  \(issues)"))
@@ -218,8 +235,8 @@ private struct MapMarks: View {
     // MARK: marks
 
     @ViewBuilder private var curbMarkers: some View {
-        if plan.mode == .route, let route = plan.route {
-            ForEach(Array(route.segments.enumerated()), id: \.offset) { _, s in
+        if plan.mode == .route, let segs = plan.chosenJourney?.walkSegments ?? plan.route?.segments {
+            ForEach(Array(segs.enumerated()), id: \.offset) { _, s in
                 if s.kind == "crossing", s.coordinates.count > 0, let kind = curbKind(s) {
                     CurbMarker(kind: kind)
                         .position(controller.point(for: s.coordinates[s.coordinates.count / 2]))
@@ -227,6 +244,30 @@ private struct MapMarks: View {
                 }
             }
         }
+    }
+
+    /// The steepest stretches, labeled on the line itself: "↑6%" climbing, "↓7%" descending, in travel order.
+    /// Amber within your limits, ink over them. Spaced out on screen so they never pile up.
+    @ViewBuilder private var hillChips: some View {
+        if plan.mode == .route, let segs = plan.chosenJourney?.walkSegments ?? plan.route?.segments {
+            ForEach(Array(hillPicks(segs).enumerated()), id: \.offset) { _, pick in
+                HillChip(grade: pick.grade, over: pick.over).position(pick.at).allowsHitTesting(false)
+            }
+        }
+    }
+
+    private func hillPicks(_ segs: [Segment]) -> [(at: CGPoint, grade: Double, over: Bool)] {
+        let candidates = segs
+            .filter { $0.kind != "crossing" && abs($0.grade) >= 3 && $0.lengthM >= 20 && $0.coordinates.count > 1 }
+            .sorted { abs($0.grade) > abs($1.grade) }
+        var picks: [(at: CGPoint, grade: Double, over: Bool)] = []
+        for s in candidates {
+            let p = controller.point(for: s.coordinates[s.coordinates.count / 2])
+            if picks.contains(where: { hypot($0.at.x - p.x, $0.at.y - p.y) < 64 }) { continue }
+            picks.append((p, s.grade, s.slope == .over))
+            if picks.count == 8 { break }
+        }
+        return picks
     }
 
     private func curbKind(_ s: Segment) -> CurbMarker.Kind? {
@@ -237,9 +278,10 @@ private struct MapMarks: View {
     }
 
     @ViewBuilder private var gapPin: some View {
-        if plan.mode == .route, let route = plan.route, !route.reachesDestination, let last = route.segments.last?.coordinates.last {
-            Image(systemName: "figure.roll")
-                .font(.system(size: 13, weight: .bold))
+        if plan.mode == .route, plan.chosenJourney == nil, let route = plan.route, !route.reachesDestination,
+           let last = route.segments.last?.coordinates.last,
+           Geo.dist(last, [plan.origin.point.lon, plan.origin.point.lat]) > 40 {   // on top of A it just hides A
+            MovingPresetIcon(preset: plan.preset, size: 16, active: false)
                 .foregroundStyle(Color.risoInk)
                 .frame(width: 30, height: 30)
                 .background(Color.risoPaper)
@@ -335,5 +377,24 @@ private struct TourPin: ViewModifier {
     let on: Bool
     func body(content: Content) -> some View {
         if on { content.tourTarget(.pin) } else { content }
+    }
+}
+
+/// A hill's grade on the line: which way and how steep, "↑6%".
+private struct HillChip: View {
+    let grade: Double
+    let over: Bool
+
+    var body: some View {
+        HStack(spacing: 1) {
+            Image(systemName: grade > 0 ? "arrow.up" : "arrow.down").font(.system(size: 9, weight: .black))
+            Text("\(Int(abs(grade).rounded()))%").font(.evenFixed(11, .heavy)).monospacedDigit()
+        }
+        .foregroundStyle(over ? Color.white : Color.risoInk)
+        .padding(.horizontal, 5).frame(height: 20)
+        .background(over ? Color.risoInk : Color(hex: 0xE0A100), in: Capsule())
+        .overlay(Capsule().stroke(Color.risoPaper, lineWidth: 2))
+        .shadow(color: .black.opacity(0.25), radius: 1.5, y: 1)
+        .accessibilityLabel("\(grade > 0 ? "Uphill" : "Downhill") \(Int(abs(grade).rounded())) percent")
     }
 }

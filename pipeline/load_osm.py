@@ -34,10 +34,17 @@ def point_kind(tags):
     return "crossing"
 
 
+# car streets: extract_osm.py includes them for generate_sidewalks.py, they're not walkable ways
+STREETS = {"primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link",
+           "trunk", "trunk_link", "residential", "unclassified", "living_street"}
+
+
 def parse(elements):
     ways, points = [], []
     for e in elements:
         tags = e.get("tags", {})
+        if e["type"] == "way" and tags.get("highway") in STREETS:
+            continue
         if e["type"] == "way":
             coords = [(p["lon"], p["lat"]) for p in e.get("geometry", []) if p]
             if len(coords) < 2:
@@ -48,6 +55,18 @@ def parse(elements):
             wkt = f"POINT({e['lon']} {e['lat']})"
             points.append((e["id"], point_kind(tags), tags.get("kerb"), tags, wkt, (e["lon"], e["lat"])))
     return ways, points
+
+
+def add_split_points(elements, splits):
+    """Insert the points where generated corners attach mid-sidewalk, so the graph sees a shared vertex."""
+    for e in elements:
+        pts = splits.get(str(e["id"])) if e["type"] == "way" else None
+        if not pts:
+            continue
+        geo = e["geometry"]
+        # insert from the back so earlier segment indexes stay valid; within a segment, by distance along it
+        for idx, _, lon, lat in sorted(set(map(tuple, pts)), key=lambda p: (p[0], p[1]), reverse=True):
+            geo.insert(idx + 1, {"lat": lat, "lon": lon})
 
 
 def load(conn, ways, points):
@@ -111,7 +130,14 @@ def main():
     if not db_url:
         sys.exit("DATABASE_URL missing, copy .env.example to .env")
 
-    ways, points = parse(json.loads(src.read_text())["elements"])
+    elements = json.loads(src.read_text())["elements"]
+    generated = DATA_DIR / f"generated_{area}.json"
+    if generated.exists():   # sidewalks generate_sidewalks.py filled in, negative ids so they never clash with OSM's
+        gen = json.loads(generated.read_text())
+        add_split_points(elements, gen.get("splits", {}))
+        print(f"Merging {len(gen['elements'])} generated ways from {generated.name}")
+        elements += gen["elements"]
+    ways, points = parse(elements)
     with psycopg.connect(db_url) as conn:
         load(conn, ways, points)
         summary(conn)

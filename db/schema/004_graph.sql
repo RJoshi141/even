@@ -22,6 +22,9 @@ CREATE TABLE edges (
     curb           text,              -- crossings only: ramp | flush | barrier | unknown (worst of both ends)
     steep_ramp     boolean NOT NULL DEFAULT false,  -- a ramp on this crossing is steeper than 8.33%
     poor_ramp      boolean NOT NULL DEFAULT false,  -- a ramp on this crossing scores under 60/100
+    origin         text NOT NULL DEFAULT 'osm',     -- osm | city | osm_tag | estimated (see generate_sidewalks.py)
+    street         text,              -- name_edges.py: street alongside, or the street a crosswalk crosses
+    side           text,              -- north | east | south | west: which side of that street
     geom           geometry(LineString, 4326) NOT NULL
 );
 CREATE INDEX edges_geom_idx ON edges USING gist (geom);

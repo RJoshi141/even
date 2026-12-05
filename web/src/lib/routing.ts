@@ -57,11 +57,13 @@ function edgeDistance(g: Graph, e: number, p: Point, scaleX: number) {
 type Cost = (e: number, forward: boolean) => number // -1 = impassable that way
 
 // cost in "effective meters": hills, unverified curbs and bad ramps all make an edge feel longer.
-// a bad ramp makes its crosswalk cost 4x, so a ~15 m crossing is worth a ~45 m detour to avoid
+// a bad ramp makes its crosswalk cost 4x, so a ~15 m crossing is worth a ~45 m detour to avoid.
+// an estimated sidewalk costs 1.25x, so confirmed blocks win small detours
 function weight(g: Graph, e: number) {
   return g.length[e] * (1 + Math.abs(g.grade[e]) / 10)
     * (g.curb[e] === 'unknown' ? 1.5 : 1)
     * (g.steepRamp[e] || g.poorRamp[e] ? 4 : 1)
+    * (g.estimated[e] ? 1.25 : 1)
 }
 
 export function profileCost(g: Graph, p: Profile): Cost {

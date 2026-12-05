@@ -27,6 +27,12 @@ final class Plan {
     private(set) var routeError: String?
     private(set) var reach: ReachResult?
     private(set) var stations: [ReachStation] = []
+    private(set) var transit: [TransitJourney] = []   // bus and BART options, when they beat walking
+    private(set) var chosen: Int?                       // which of them is on the map, nil = the walking route
+    var chosenJourney: TransitJourney? { chosen.flatMap { $0 < transit.count ? transit[$0] : nil } }
+    /// When A sits on a hill you can't get off: the nearest spot a full route to B starts from.
+    private(set) var betterStart: (point: GeoPoint, meters: Double)?
+    private var transitData: TransitData?
 
     // around the map
     private(set) var tapped: GeoPoint?
@@ -67,6 +73,7 @@ final class Plan {
         guard router == nil else { return }
         do {
             router = Router(try SidewalkGraph.loadBundled())
+            transitData = TransitData.loadBundled()
             recompute()
             refit()
         } catch {
@@ -209,7 +216,47 @@ final class Plan {
             response = nil
             routeError = error.localizedDescription
         }
+        recomputeTransit()
+        recomputeBetterStart()
         recomputeReach()
+    }
+
+    /// Transit options, kept only when they help: walking can't get there, or the ride saves 5+ minutes.
+    /// Skipped while a pin is being dragged, it's too much work for every frame.
+    private func recomputeTransit() {
+        guard mode == .route, dragStart.isEmpty, let router, let transitData, response != nil else {
+            if dragStart.isEmpty { transit = [] }
+            return
+        }
+        let options = TransitPlanner(data: transitData, router: router)
+            .journeys(from: origin.point, to: destination.point, profile: profile)
+        let walk = route
+        let walkMin = walk.map { $0.summary.durationS / 60 } ?? .infinity
+        transit = options.filter { walk?.reachesDestination != true || Double($0.minutes) + 5 <= walkMin }
+        chosen = nil      // new options, back to the walking route
+    }
+
+    /// A is "boxed in" when the route gives up within a few dozen meters: every way off the spot is too steep.
+    /// Search backward from B to everywhere that can reach it, and offer the closest of those to A.
+    private func recomputeBetterStart() {
+        betterStart = nil
+        guard mode == .route, dragStart.isEmpty, transit.isEmpty, let router, let r = route,
+              !r.reachesDestination, r.summary.distanceM < 80,
+              let back = try? router.walkTimes(destination.point, profile: profile, limit: 4 * 3600, toward: true),
+              let near = router.nearestReached(to: origin.point, back.time), near.meters > 15 else { return }
+        betterStart = near
+    }
+
+    func useBetterStart() {
+        guard let b = betterStart else { return }
+        move(.origin, to: Place(name: "Dropped pin", point: b.point))
+    }
+
+    /// Show a transit option on the map (nil: back to the walking route).
+    func choose(_ i: Int?) {
+        chosen = i
+        revision += 1
+        refit()
     }
 
     private func recomputeReach() {

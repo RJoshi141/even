@@ -10,22 +10,51 @@ struct MapButtons: View {
     @Binding var panel: MapPanel?
     @Binding var slope: Bool
     var onFit: () -> Void
+    @AppStorage("toolsFolded") private var folded = false      // remembered between launches
 
     var body: some View {
         VStack(spacing: 0) {
-            toggle(.legend, "list.bullet", "Legend")
-            divider
-            button("square.3.layers.3d", "Slope layer", on: slope) { slope.toggle() }
-            divider
-            button("viewfinder", "Fit on screen", on: false, action: onFit)
-            divider
-            toggle(.style, "paintpalette", "Map style")
-            divider
-            toggle(.help, "questionmark", "How Even works")
+            if folded {
+                // one button: open the tools again
+                button("ellipsis", "Show map tools", on: false) { setFolded(false) }
+            } else {
+                Group {
+                    toggle(.legend, "list.bullet", "Legend")
+                    divider
+                    button("square.3.layers.3d", "Slope layer", on: slope) { slope.toggle() }
+                    divider
+                    button("viewfinder", "Fit on screen", on: false, action: onFit)
+                    divider
+                    toggle(.style, "paintpalette", "Map style")
+                    divider
+                    toggle(.help, "questionmark", "How Even works")
+                    divider
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+                foldButton
+            }
         }
         .frame(width: 44)
         .fixedSize()
         .brutal(fill: .risoPaper, shadow: 3)
+        .animation(.snappy(duration: 0.25), value: folded)
+    }
+
+    /// a short chevron row at the bottom: fold the tools away so the map has the room
+    private var foldButton: some View {
+        Button { setFolded(true) } label: {
+            Image(systemName: "chevron.up").font(.system(size: 12, weight: .heavy))
+                .foregroundStyle(Color.risoInk)
+                .frame(width: 44, height: 26)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Hide map tools")
+    }
+
+    private func setFolded(_ f: Bool) {
+        if f { panel = nil }      // nothing open beside tools you can't see
+        folded = f
     }
 
     private var divider: some View { Rectangle().fill(Color.risoInk).frame(height: 2) }

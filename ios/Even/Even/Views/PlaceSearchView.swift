@@ -214,7 +214,7 @@ struct PlaceSearchView: View {
             let location = try await LocationProvider.current()
             // check before routing, so the user hears why instead of seeing a failed route
             guard Coverage.contains(location.coordinate) else {
-                errorText = "You're outside the area Even covers so far (\(Coverage.description) in San Francisco). Pick a starting point there for now."
+                errorText = "You're outside the area Even covers so far (\(Coverage.description)). Pick a starting point in the city for now."
                 return
             }
             onPick(Place(name: "Current location",

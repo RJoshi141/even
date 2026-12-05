@@ -7,6 +7,7 @@ struct MainView: View {
     @State private var controller = RisoMapController()
     @State private var editing: Plan.Which?
     @State private var expanded = false
+    @State private var profileMenu = false
     @AppStorage("onboarded") private var onboarded = true
     @State private var details = false
     @State private var panel: MapPanel?
@@ -26,7 +27,7 @@ struct MainView: View {
                          slopeLayer: slope)
 
                 VStack(spacing: 10) {
-                    JourneyCard(plan: plan, editing: $editing, expanded: $expanded)
+                    JourneyCard(plan: plan, editing: $editing, expanded: $expanded, profileMenu: $profileMenu)
                         .tourTarget(.trip)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if !expanded { topH = $0 } }
                     // map buttons down the right edge; the legend opens beside them
@@ -57,6 +58,17 @@ struct MainView: View {
                 .padding(.horizontal, 12)
                 .padding(.top, 4)
                 .padding(.bottom, 8)
+
+                // how you get around, dropped down from the card's icon, over everything
+                if profileMenu {
+                    Color.black.opacity(0.001).ignoresSafeArea()      // a tap anywhere else closes it
+                        .onTapGesture { withAnimation(.snappy(duration: 0.2)) { profileMenu = false } }
+                    ProfileMenu(plan: plan) { withAnimation(.snappy(duration: 0.2)) { profileMenu = false } }
+                        .padding(.top, 62)
+                        .padding(.trailing, 14)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .transition(.scale(scale: 0.92, anchor: .topTrailing).combined(with: .opacity))
+                }
             }
             .overlayPreferenceValue(TourAnchors.self) { anchors in
                 if touring {
@@ -82,7 +94,7 @@ struct MainView: View {
             }
         }
         .sheet(isPresented: $details) { DetailsSheet(plan: plan) }
-        .onChange(of: plan.mode) { if panel == .legend { panel = nil } }
+        .onChange(of: plan.mode) { if panel == .legend { panel = nil }; profileMenu = false }
         .onChange(of: plan.tapped == nil) { expanded = false }
         .onChange(of: editing == nil) { if editing == nil { expanded = false } }
         .animation(.snappy, value: plan.inspected != nil)

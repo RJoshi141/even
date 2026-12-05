@@ -62,11 +62,12 @@ final class Router {
     /// -1 means impassable that way.
     typealias Cost = (_ edge: Int, _ forward: Bool) -> Double
 
-    // cost in "effective meters": hills, unverified curbs and bad ramps all make an edge feel longer
+    // cost in "effective meters": hills, unverified curbs, bad ramps and estimated sidewalks all make an edge feel longer
     private func weight(_ e: Int) -> Double {
         g.length[e] * (1 + abs(g.grade[e]) / 10)
             * (g.curb[e] == "unknown" ? 1.5 : 1)
             * (g.steepRamp[e] || g.poorRamp[e] ? 4 : 1)
+            * (g.estimated[e] ? 1.25 : 1)
     }
 
     private func blocked(_ e: Int, _ p: Profile) -> Bool {
@@ -129,8 +130,10 @@ final class Router {
 
     struct Tree { var dist: [Double]; var via: [Int]; var prev: [Int] }
 
-    /// Directed Dijkstra from src. Stops once dst is settled, or once costs pass `limit`.
-    func dijkstra(_ cost: Cost, from src: Int, to dst: Int = -1, limit: Double = .infinity) -> Tree {
+    /// Directed Dijkstra from src (plus any extra `seeds`, each with a head start cost).
+    /// Stops once dst is settled, or once costs pass `limit`.
+    func dijkstra(_ cost: Cost, from src: Int, to dst: Int = -1, limit: Double = .infinity,
+                  seeds: [(node: Int, cost: Double)] = []) -> Tree {
         let n = g.nodeCount
         var dist = [Double](repeating: .infinity, count: n)
         var via = [Int](repeating: -1, count: n)
@@ -139,6 +142,10 @@ final class Router {
         dist[src] = 0
         var heap = Heap()
         heap.push(0, src)
+        for (s, c) in seeds where c < dist[s] {
+            dist[s] = c
+            heap.push(c, s)
+        }
         while !heap.isEmpty {
             let (d, u) = heap.pop()
             if done[u] { continue }
@@ -165,6 +172,7 @@ final class Router {
     private struct Row {
         let edge: Int, kind: String, curb: String?, steep: Bool, poor: Bool
         let length: Double, grade: Double, coords: [[Double]], osm: Int, surface: String?
+        let street: String?, side: String?
     }
 
     private func rows(_ t: Tree, _ src: Int, _ dst: Int) -> [Row] {
@@ -176,7 +184,7 @@ final class Router {
             let fwd = g.source[e] == from
             return Row(edge: e, kind: g.kind[e], curb: g.curb[e], steep: g.steepRamp[e], poor: g.poorRamp[e],
                        length: g.length[e], grade: fwd ? g.grade[e] : -g.grade[e], coords: g.coords(e, reversed: !fwd),
-                       osm: g.osm[e], surface: g.surface[e])
+                       osm: g.osm[e], surface: g.surface[e], street: g.street[e], side: g.side[e])
         }
     }
 
@@ -195,8 +203,7 @@ final class Router {
         }
         let meters = best < 0 ? .infinity : Geo.dist([g.lon[best], g.lat[best]], [pt.lon, pt.lat])
         if meters > Router.maxSnapM {
-            throw OutsideCoverage(message: "Your \(which) is outside the area Even covers so far: "
-                                  + "Downtown, SoMa and the Mission in San Francisco.")
+            throw OutsideCoverage(message: "Your \(which) is outside San Francisco, the area Even covers so far.")
         }
         return (best, meters)
     }
@@ -422,6 +429,47 @@ final class Router {
         return best
     }
 
+    // MARK: transit helpers
+
+    /// Seconds from a point to every node (time[i], infinity past `limit`), within the profile's limits.
+    /// With `toward`, seconds from every node *to* the point: each edge is costed in the direction you'd
+    /// actually travel it, so a hill you'd climb on the way there counts as a climb.
+    /// Every sidewalk node within `approachM` of the point joins the search too, costed at the straight-line
+    /// walk to it, so a point inside a steep park or a station plaza still connects to the streets around it.
+    func walkTimes(_ pt: GeoPoint, profile p: Profile, limit: Double, toward: Bool = false,
+                   approachM: Double = 150) throws -> (node: Int, time: [Double], prev: [Int]) {
+        let (n, snapM) = try snap(pt, toward ? "destination" : "starting point")
+        let base = travelTime(p)
+        let cost: Cost = toward ? { e, forward in base(e, !forward) } : base
+        var seeds: [(node: Int, cost: Double)] = []
+        let dLat = approachM / 110_540, dLon = approachM / (111_320 * cos(pt.lat * .pi / 180))
+        for i in 0..<g.nodeCount where g.main[i] && abs(g.lat[i] - pt.lat) < dLat && abs(g.lon[i] - pt.lon) < dLon {
+            let m = Geo.dist([g.lon[i], g.lat[i]], [pt.lon, pt.lat])
+            if m <= approachM { seeds.append((i, max(0, m - snapM) * 1.25 / p.speedMps)) }
+        }
+        let tree = dijkstra(cost, from: n, limit: limit, seeds: seeds)
+        return (n, tree.dist, tree.prev)
+    }
+
+    /// Follow a search tree back to where that branch started: the sidewalk node the walk really leaves from.
+    func root(of node: Int, _ prev: [Int]) -> Int {
+        var v = node, hops = 0
+        while prev[v] >= 0 && hops < g.nodeCount { v = prev[v]; hops += 1 }
+        return v
+    }
+
+    func point(ofNode n: Int) -> GeoPoint { GeoPoint(lat: g.lat[n], lon: g.lon[n]) }
+
+    /// The node with a finite time that's nearest a point, and how far it is.
+    func nearestReached(to pt: GeoPoint, _ time: [Double]) -> (point: GeoPoint, meters: Double)? {
+        var best = -1, bestD = Double.infinity
+        for i in 0..<g.nodeCount where g.main[i] && time[i].isFinite {
+            let d = Geo.dist([g.lon[i], g.lat[i]], [pt.lon, pt.lat])
+            if d < bestD { bestD = d; best = i }
+        }
+        return best < 0 ? nil : (point(ofNode: best), bestD)
+    }
+
     // MARK: turn-by-turn
 
     private static let turnSlight = 20.0, turnFull = 55.0, turnSharp = 150.0
@@ -469,11 +517,21 @@ final class Router {
     private struct Group {
         var kind: String, turn: String, length: Double, grade: Double, curb: String?
         var rampIssue: Bool, surface: String?, startB: Double, endB: Double, at: [Double], end: [Double]
+        var street: String?, side: String?
         var then = false
+        var thenStreet: String? = nil
+        var crossed: [String] = []     // cross streets folded into a straight run along one street
+        var crossCurb: String? = nil   // worst curb among those folded crossings
     }
 
-    /// Group path edges into human steps: a new step when the kind of path changes or the heading turns,
-    /// with tiny connectors folded into their neighbors.
+    private static func worse(_ a: String?, _ b: String?) -> String? {
+        guard let b else { return a }
+        guard let a else { return b }
+        return (curbRank[b] ?? 0) > (curbRank[a] ?? 0) ? b : a
+    }
+
+    /// Group path edges into human steps: a new step when the kind of path changes, the heading turns,
+    /// or the street changes, with tiny connectors folded into their neighbors.
     private func directions(_ rows: [Row], _ p: Profile, reaches: Bool) -> [Step] {
         var groups: [Group] = []
         for r in rows {
@@ -488,53 +546,94 @@ final class Router {
                 }
                 let t = Router.turn(Router.headingDelta(startB, last.endB))
                 let sameLine = t == "straight" || (r.kind == "crossing" && last.kind == "crossing")
-                if r.kind == last.kind && sameLine {
+                let sameStreet = r.street == nil || last.street == nil || r.street == last.street
+                if r.kind == last.kind && sameLine && sameStreet {
                     last.length += r.length
                     last.endB = endB
+                    last.end = c[c.count - 1]
                     if abs(r.grade) > abs(last.grade) { last.grade = r.grade }
-                    if let rc = r.curb, (Router.curbRank[rc] ?? 0) > (Router.curbRank[last.curb ?? "ramp"] ?? 0) { last.curb = rc }
+                    last.curb = Router.worse(last.curb, r.curb)
                     last.rampIssue = last.rampIssue || r.steep || r.poor
                     last.surface = last.surface ?? r.surface
+                    last.street = last.street ?? r.street
+                    last.side = last.side ?? r.side
                     groups[groups.count - 1] = last
                     continue
                 }
                 groups.append(Group(kind: r.kind, turn: t, length: r.length, grade: r.grade, curb: r.curb,
                                     rampIssue: r.steep || r.poor, surface: r.surface, startB: startB, endB: endB,
-                                    at: c[0], end: c[c.count - 1]))
+                                    at: c[0], end: c[c.count - 1], street: r.street, side: r.side))
             } else {
                 groups.append(Group(kind: r.kind, turn: "straight", length: r.length, grade: r.grade, curb: r.curb,
                                     rampIssue: r.steep || r.poor, surface: r.surface, startB: startB, endB: endB,
-                                    at: c[0], end: c[c.count - 1]))
+                                    at: c[0], end: c[c.count - 1], street: r.street, side: r.side))
             }
         }
         groups = consolidate(groups)
 
         var steps: [Step] = groups.enumerated().map { i, gr in
-            let on = Router.onWords[gr.kind] ?? "on the path"
+            let prevStreet = i > 0 ? groups[i - 1].street : nil
+            let nextStreet = i + 1 < groups.count ? groups[i + 1].street : nil
             var maneuver: String, text: String
-            if i == 0 {
-                maneuver = "start"
-                text = gr.kind != "crossing" ? "Head \(Router.cardinal(gr.startB)) \(on)"
-                    : "Head \(Router.cardinal(gr.startB)) and cross the street"
-            } else if gr.kind == "crossing" {
-                maneuver = "cross"
-                text = gr.turn == "straight" ? "Cross the street" : "\(Router.turnWords[gr.turn] ?? "Continue") and cross the street"
-                if gr.then { text += ", then continue" }
+            if gr.kind == "crossing" {
+                // the corner you're at: whichever neighboring street isn't the one being crossed
+                let corner = [prevStreet, nextStreet].compactMap { $0 }.first { $0 != gr.street }
+                let what = gr.street ?? "the street"
+                let at = corner.map { " at \($0)" } ?? ""
+                if i == 0 {
+                    maneuver = "start"
+                    text = "Head \(Router.cardinal(gr.startB)) and cross \(what)\(at)"
+                } else {
+                    maneuver = "cross"
+                    if gr.turn == "straight" {
+                        text = corner != nil && gr.street != nil ? "At \(corner!), cross \(what)" : "Cross \(what)"
+                    } else {
+                        text = "\(Router.turnWords[gr.turn] ?? "Continue") and cross \(what)\(at)"
+                    }
+                }
+                if gr.then {
+                    if let ts = gr.thenStreet, ts != gr.street { text += ", then continue on \(ts)" }
+                    else { text += ", then continue" }
+                }
             } else {
-                maneuver = gr.turn
-                text = "\(Router.turnWords[gr.turn] ?? "Continue") \(on)"
+                let place = gr.street.map { "\($0)" }
+                let blocks = gr.crossed.isEmpty ? "" : " for \(gr.crossed.count + 1) blocks"
+                if i == 0 {
+                    maneuver = "start"
+                    text = place.map { "Head \(Router.cardinal(gr.startB)) on \($0)\(blocks)" }
+                        ?? "Head \(Router.cardinal(gr.startB)) \(Router.onWords[gr.kind] ?? "on the path")"
+                } else {
+                    maneuver = gr.turn
+                    if let place, gr.kind == "sidewalk" {
+                        text = gr.turn == "straight" ? "Continue on \(place)\(blocks)"
+                            : "\(Router.turnWords[gr.turn] ?? "Continue") onto \(place)\(blocks)"
+                    } else {
+                        text = "\(Router.turnWords[gr.turn] ?? "Continue") \(Router.onWords[gr.kind] ?? "on the path")"
+                    }
+                }
             }
-            var bits = [Router.slopeWords(gr.grade, p)]
+
+            var bits: [String] = []
+            if gr.kind != "crossing", gr.street != nil, let side = gr.side {
+                bits.append("\(side.prefix(1).uppercased() + side.dropFirst()) side")
+            }
+            bits.append(Router.slopeWords(gr.grade, p))
             if gr.kind == "crossing" {
                 let curb = Router.curbWords[gr.curb ?? "unknown"] ?? Router.curbWords["unknown"]!
                 bits.append(curb + (gr.rampIssue && gr.curb != "barrier" ? ", one is steep or worn" : ""))
-            } else if let s = gr.surface {
-                let words = s.replacingOccurrences(of: "_", with: " ").lowercased()
+            } else if !gr.crossed.isEmpty {
+                let names = gr.crossed.filter { !$0.isEmpty }
+                let shown = names.prefix(3).joined(separator: ", ") + (names.count > 3 ? " and \(names.count - 3) more" : "")
+                if !shown.isEmpty { bits.append("Crossing \(shown)") }
+                let curb = Router.curbWords[gr.crossCurb ?? "unknown"] ?? Router.curbWords["unknown"]!
+                bits.append(curb + (gr.rampIssue && gr.crossCurb != "barrier" ? ", one is steep or worn" : ""))
+            } else if let surf = gr.surface {
+                let words = surf.replacingOccurrences(of: "_", with: " ").lowercased()
                 bits.append(words.prefix(1).uppercased() + words.dropFirst())
             }
             return Step(maneuver: maneuver, instruction: text, detail: bits.joined(separator: " · "),
                         lengthM: round1(gr.length), grade: round1(gr.grade), slope: Router.slopeClass(gr.grade, p),
-                        kind: gr.kind, curb: gr.curb, coordinate: gr.at)
+                        kind: gr.kind, curb: gr.kind == "crossing" ? gr.curb : gr.crossCurb, coordinate: gr.at)
         }
         if let last = groups.last {
             steps.append(Step(maneuver: "arrive",
@@ -544,8 +643,9 @@ final class Router {
         return steps
     }
 
-    /// Fewer, more meaningful steps: slivers fold into the step before them, and a crossing followed by
-    /// sidewalk straight ahead becomes "Cross the street, then continue".
+    /// Fewer, more meaningful steps: slivers fold into the step before them, straight runs along one
+    /// street absorb the cross streets they pass ("Continue on Valencia St for 3 blocks"), and a crossing
+    /// followed by sidewalk straight ahead becomes "Cross the street, then continue".
     private func consolidate(_ groups: [Group]) -> [Group] {
         var out: [Group] = []
         for (i, var cur) in groups.enumerated() {
@@ -556,8 +656,26 @@ final class Router {
                 continue
             }
             if let prev = out.last { cur.turn = Router.turn(Router.headingDelta(cur.startB, prev.endB)) }
+
+            // straight across a cross street and on along the same street: one step, more blocks
+            if var prev = out.last, prev.kind == "sidewalk", prev.street != nil, cur.kind == "crossing",
+               cur.turn == "straight", cur.street != prev.street, !isLast {
+                let next = groups[i + 1]
+                let nextTurn = Router.turn(Router.headingDelta(next.startB, cur.endB))
+                if next.kind == "sidewalk", next.street == nil || next.street == prev.street, nextTurn == "straight" {
+                    prev.length += cur.length
+                    prev.crossed.append(cur.street ?? "")
+                    prev.crossCurb = Router.worse(prev.crossCurb, cur.curb ?? "unknown")
+                    prev.rampIssue = prev.rampIssue || cur.rampIssue
+                    if abs(cur.grade) > abs(prev.grade) { prev.grade = cur.grade }
+                    prev.endB = cur.endB; prev.end = cur.end
+                    out[out.count - 1] = prev
+                    continue
+                }
+            }
             if var prev = out.last, prev.kind == "crossing", !prev.then, cur.kind == "sidewalk", cur.turn == "straight" {
                 prev.then = true
+                prev.thenStreet = cur.street
                 prev.length += cur.length
                 if abs(cur.grade) > abs(prev.grade) { prev.grade = cur.grade }
                 prev.endB = cur.endB; prev.end = cur.end
@@ -565,10 +683,15 @@ final class Router {
                 out[out.count - 1] = prev
                 continue
             }
-            if var prev = out.last, prev.kind == cur.kind, cur.turn == "straight", cur.kind != "crossing" {
-                prev.length += cur.length   // two straight pieces of the same thing
+            if var prev = out.last, prev.kind == cur.kind, cur.turn == "straight", cur.kind != "crossing",
+               cur.street == nil || prev.street == nil || cur.street == prev.street {
+                prev.length += cur.length   // two straight pieces of the same thing on the same street
                 if abs(cur.grade) > abs(prev.grade) { prev.grade = cur.grade }
                 prev.endB = cur.endB; prev.end = cur.end
+                prev.street = prev.street ?? cur.street
+                prev.side = prev.side ?? cur.side
+                prev.crossed += cur.crossed
+                prev.crossCurb = Router.worse(prev.crossCurb, cur.crossCurb)
                 out[out.count - 1] = prev
                 continue
             }

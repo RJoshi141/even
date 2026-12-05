@@ -13,10 +13,12 @@ class OutsideCoverage(Exception):
 
 
 # cost in "effective meters": hills, unverified curbs and bad ramps all make an edge feel longer.
-# a bad ramp makes its crosswalk cost 4x, so a ~15 m crossing is worth a ~45 m detour to avoid
+# a bad ramp makes its crosswalk cost 4x, so a ~15 m crossing is worth a ~45 m detour to avoid.
+# an estimated sidewalk (no map or city data says it's there) costs 1.25x, so confirmed blocks win small detours
 WEIGHT = """length_m * (1 + abs(grade) / 10)
     * (CASE WHEN curb = 'unknown' THEN 1.5 ELSE 1 END)
-    * (CASE WHEN steep_ramp OR poor_ramp THEN 4 ELSE 1 END)"""
+    * (CASE WHEN steep_ramp OR poor_ramp THEN 4 ELSE 1 END)
+    * (CASE WHEN origin = 'estimated' THEN 1.25 ELSE 1 END)"""
 
 
 def profile_sql(p: Profile) -> str:

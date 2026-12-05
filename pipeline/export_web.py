@@ -25,11 +25,12 @@ OUT_DIR = ROOT / "web" / "public" / "data"
 
 KINDS = ["sidewalk", "crossing", "footway", "pedestrian", "steps", "elevator"]
 CURBS = ["ramp", "flush", "barrier", "unknown"]
+SIDES = ["north", "east", "south", "west"]   # which side of its street a sidewalk runs on
 
 EDGES_SQL = """
 SELECT e.source, e.target, e.osm_id, e.kind, e.length_m, e.grade, e.curb,
        e.steep_ramp, e.poor_ramp, w.tags->>'surface', w.tags->>'name',
-       ST_AsGeoJSON(e.geom, 6)
+       ST_AsGeoJSON(e.geom, 6), e.origin, e.street, e.side
 FROM edges e JOIN osm_ways w ON w.osm_id = e.osm_id
 ORDER BY e.id
 """
@@ -75,9 +76,11 @@ def main():
     surfaces, surface_code = table()
     names, name_code = table()
     osm_ids, osm_code = table()   # crossings are counted once per OSM way
-    cols = {k: [] for k in ["s", "t", "osm", "kind", "len", "grade", "curb", "flags", "surface", "name", "gn", "g"]}
+    streets, street_code = table()   # name_edges.py: the street alongside, or the street a crosswalk crosses
+    cols = {k: [] for k in ["s", "t", "osm", "kind", "len", "grade", "curb", "flags", "surface", "name",
+                            "street", "side", "gn", "g"]}
     px = py = 0
-    for s, t, osm_id, kind, length, grade, curb, steep, poor, surface, name, gj in edge_rows:
+    for s, t, osm_id, kind, length, grade, curb, steep, poor, surface, name, gj, origin, street, side in edge_rows:
         cols["s"].append(idx[s])
         cols["t"].append(idx[t])
         cols["osm"].append(osm_code(osm_id))
@@ -85,9 +88,12 @@ def main():
         cols["len"].append(round(length * 100))
         cols["grade"].append(round(grade * 10000))
         cols["curb"].append(CURBS.index(curb) if curb in CURBS else -1)
-        cols["flags"].append((1 if steep else 0) | (2 if poor else 0))
+        # bit 1 steep ramp, bit 2 worn ramp, bit 3 estimated sidewalk (no map or city data, see generate_sidewalks.py)
+        cols["flags"].append((1 if steep else 0) | (2 if poor else 0) | (4 if origin == "estimated" else 0))
         cols["surface"].append(surface_code(surface))
         cols["name"].append(name_code(name))
+        cols["street"].append(street_code(street))
+        cols["side"].append(SIDES.index(side) if side in SIDES else -1)
         coords = json.loads(gj)["coordinates"]
         cols["gn"].append(len(coords))
         for x, y in coords:
@@ -105,6 +111,8 @@ def main():
         "curbs": CURBS,
         "surfaces": surfaces,
         "names": names,
+        "streets": streets,
+        "sides": SIDES,
         "nodes": nodes,
         "edges": {k: v for k, v in cols.items()},
         "osm_count": len(osm_ids),

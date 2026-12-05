@@ -6,7 +6,7 @@ struct JourneyCard: View {
     let plan: Plan
     @Binding var editing: Plan.Which?
     @Binding var expanded: Bool
-    @State private var picking = false
+    @Binding var profileMenu: Bool      // drawn by MainView, above everything
     @Namespace private var ns
 
     var body: some View {
@@ -21,9 +21,6 @@ struct JourneyCard: View {
                         if plan.mode == .route { row(.destination) } else { minutesRow }
                     }
                     .overlay(alignment: .trailing) { if plan.mode == .route { swapButton } }
-                    divider
-                    asRow
-                    if picking { presetStrip.transition(.opacity.combined(with: .move(edge: .top))) }
                 }
                 .transition(.opacity.combined(with: .move(edge: .top)))
             } else {
@@ -37,9 +34,7 @@ struct JourneyCard: View {
         .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
         .environment(\.colorScheme, .dark)
         .animation(.snappy(duration: 0.28), value: expanded)
-        .animation(.snappy(duration: 0.25), value: picking)
         .animation(.snappy(duration: 0.25), value: plan.mode)
-        .onChange(of: expanded) { if !expanded { picking = false } }
     }
 
     // MARK: top line: the mode switch, and fold or how you get around
@@ -54,6 +49,14 @@ struct JourneyCard: View {
             .background(Color.darkRaised, in: Capsule())
             .tourTarget(.reach)
             Spacer(minLength: 0)
+            Button { withAnimation(.snappy(duration: 0.22)) { profileMenu.toggle() } } label: {
+                MovingPresetIcon(preset: plan.preset, size: 22, active: true).foregroundStyle(.white)
+                    .frame(width: 36, height: 36)
+                    .background(profileMenu ? Color.brand : Color.darkRaised, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("As \(plan.preset.label). Change how you get around")
+            .accessibilityValue(profileMenu ? "Menu open" : "")
             if expanded {
                 Button { expanded = false } label: {
                     Image(systemName: "chevron.up").font(.system(size: 14, weight: .heavy)).foregroundStyle(.white)
@@ -61,13 +64,6 @@ struct JourneyCard: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Done")
-            } else {
-                Button { picking = true; expanded = true } label: {
-                    MovingPresetIcon(preset: plan.preset, size: 22, active: true).foregroundStyle(.white)
-                        .frame(width: 36, height: 36).background(Color.darkRaised, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("As \(plan.preset.label). Change how you get around")
             }
         }
     }
@@ -175,53 +171,6 @@ struct JourneyCard: View {
         .animation(.snappy, value: plan.minutes)
     }
 
-    private var asRow: some View {
-        let p = plan.profile
-        return Button { picking.toggle() } label: {
-            HStack(spacing: 10) {
-                key("As")
-                MovingPresetIcon(preset: plan.preset, size: 24, active: true).foregroundStyle(.white)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(plan.preset.label).font(.even(.body, .semibold)).foregroundStyle(.white)
-                    Text("↑\(Int(p.maxUphill))% ↓\(Int(p.maxDownhill))% · \(p.requireRamps ? "ramps at every curb" : "any curb")")
-                        .font(.even(.caption)).monospacedDigit().foregroundStyle(Color.darkMute)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(Color.darkMute).rotationEffect(.degrees(picking ? 180 : 0))
-            }
-            .frame(height: 50).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("As \(plan.preset.label). Change how you get around")
-        .accessibilityValue(picking ? "Expanded" : "Collapsed")
-    }
-
-    /// four small tiles in one row, so picking doesn't push the map off screen
-    private var presetStrip: some View {
-        HStack(spacing: 6) {
-            ForEach(Preset.allCases) { preset in
-                let on = preset == plan.preset
-                Button {
-                    plan.setPreset(preset)
-                    picking = false
-                } label: {
-                    VStack(spacing: 5) {
-                        MovingPresetIcon(preset: preset, size: 24, active: on)
-                        Text(preset.shortLabel).font(.even(.caption2, .bold)).lineLimit(1).minimumScaleFactor(0.8)
-                    }
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, minHeight: 62)
-                    .background(on ? Color.brand : Color.darkRaised, in: RoundedRectangle(cornerRadius: 10))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(preset.label). \(preset.limits)")
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-        .padding(.bottom, 4)
-    }
-
     private var swapButton: some View {
         Button { withAnimation(.snappy) { plan.swap() } } label: {
             Image(systemName: "arrow.up.arrow.down").font(.system(size: 15, weight: .heavy))
@@ -242,5 +191,51 @@ private struct StepperButton: ButtonStyle {
             .foregroundStyle(.white.opacity(enabled ? 1 : 0.3))
             .frame(width: 34, height: 34)
             .background(Color.darkRaised.opacity(configuration.isPressed ? 0.6 : 1), in: RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+/// How you get around, picked straight from the icon on the card. MainView lays it over everything.
+struct ProfileMenu: View {
+    let plan: Plan
+    let onDone: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("How you get around").font(.evenFixed(11, .bold)).tracking(1.4).textCase(.uppercase)
+                .foregroundStyle(Color.darkMute).padding(.horizontal, 10).padding(.top, 6).padding(.bottom, 2)
+            ForEach(Preset.allCases) { preset in
+                let on = preset == plan.preset
+                let p = preset.profile
+                Button {
+                    plan.setPreset(preset)
+                    onDone()
+                } label: {
+                    HStack(spacing: 12) {
+                        MovingPresetIcon(preset: preset, size: 24, active: on).foregroundStyle(.white)
+                            .frame(width: 34, height: 34)
+                            .background(on ? Color.white.opacity(0.16) : Color.darkRaised, in: Circle())
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(preset.label).font(.even(.subheadline, .bold)).foregroundStyle(.white)
+                            Text("↑\(Int(p.maxUphill))% ↓\(Int(p.maxDownhill))% · \(p.requireRamps ? "ramps at every curb" : "any curb")")
+                                .font(.even(.caption)).monospacedDigit()
+                                .foregroundStyle(on ? Color.white.opacity(0.85) : Color.darkMute)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 8).frame(height: 54)
+                    .background(on ? Color.brand : Color.clear, in: RoundedRectangle(cornerRadius: 12))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(preset.label). \(preset.limits)")
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(6)
+        .frame(width: 292)
+        .background(Color.darkPanel, in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.darkLine, lineWidth: 1))
+        .shadow(color: .black.opacity(0.3), radius: 14, y: 6)
+        .environment(\.colorScheme, .dark)
     }
 }

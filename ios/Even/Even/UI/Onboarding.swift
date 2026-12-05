@@ -262,7 +262,7 @@ struct Onboarding: View {
             .padding(.vertical, 6)
             headline(["START FROM"], "WHERE YOU ARE?")
             lede("Even can use your location as point A, so you only choose where you're going. It's used on your phone to plan the route and never leaves it.")
-            Text("\(Text("Covered for now:").bold()) \(Coverage.description), San Francisco. Outside that, you'll start at Civic Center.")
+            Text("\(Text("Covered for now:").bold()) all of \(Coverage.description). Outside the city, you'll start at Civic Center.")
                 .font(.even(.subheadline)).foregroundStyle(Color.inkSoft)
             if let note {
                 Text(note).font(.even(.subheadline)).padding(14).frame(maxWidth: .infinity, alignment: .leading).brutal()

@@ -67,7 +67,7 @@ enum Riso {
     enum Plate: String { case ground, paper }
 
     /// The GeoJSON sources our own data goes into, declared empty in the style files.
-    static let dataSources = ["network", "reach-blocked", "reach", "gap", "route", "stops", "inspect"]
+    static let dataSources = ["network", "reach-blocked", "reach", "gap", "route", "ride", "ride-stops", "stops", "inspect"]
 
     static func styleURL(_ look: MapLook, _ plate: Plate) -> URL? {
         Bundle.main.url(forResource: "map-\(look.rawValue)-\(plate.rawValue)", withExtension: "json")

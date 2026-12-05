@@ -9,7 +9,13 @@ struct WayfindingSign: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if plan.mode == .route {
-                if let route = plan.route, let res = plan.response { routeSign(route, res.profile) }
+                if let j = plan.chosenJourney {
+                    transitSign(j)
+                } else if let route = plan.route, let res = plan.response {
+                    routeSign(route, res.profile)
+                    if let best = plan.transit.first { TransitHint(journey: best) { plan.choose(0) } }
+                    else if let better = plan.betterStart { boxedIn(better.meters) }
+                }
                 else { status }
             } else {
                 reachSign
@@ -75,7 +81,9 @@ struct WayfindingSign: View {
             .animation(.snappy, value: s.durationS)
             Spacer(minLength: 4)
             Explained(!route.reachesDestination
-                      ? "Nothing within your limits reaches \(plan.destination.name) all the way. This route takes you as close as it can, then shows how far is left."
+                      ? (plan.betterStart != nil
+                         ? "Every way off this spot is steeper than your limits, so the route can barely start. Move A to the spot below, or get help down the first stretch."
+                         : "Nothing within your limits reaches \(plan.destination.name) all the way. This route takes you as close as it can, then shows how far is left.")
                       : route.fitsProfile
                       ? "Every slope on this route is within your limits, with no steps, and every curb has a ramp where you need one."
                       : "Even could not find a way that keeps to all your limits. The details say which one this route breaks, and where.") {
@@ -91,6 +99,61 @@ struct WayfindingSign: View {
                    s.steps > 0 ? "This route has \(s.steps) set\(s.steps > 1 ? "s" : "") of stairs or steps, because there was no step-free way within your limits."
                                : "No stairs or steps anywhere on this route.")
             detailsButton("Hills, curbs and steps")
+        }
+    }
+
+    // MARK: boxed in
+
+    private func boxedIn(_ meters: Double) -> some View {
+        Button { plan.useBetterStart() } label: {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("A is boxed in by hills").font(.even(.subheadline, .bold)).foregroundStyle(.white)
+                    Text("Start \(Format.distance(meters)) away, where your limits work all the way")
+                        .font(.even(.caption)).foregroundStyle(Color.darkMute).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 4)
+                Text("Move A").font(.even(.footnote, .bold)).foregroundStyle(.white)
+                    .padding(.horizontal, 12).frame(height: 32)
+                    .background(Color.brand, in: Capsule())
+            }
+            .padding(10)
+            .background(Color.darkRaised, in: RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("A is boxed in by hills. Move A \(Format.distance(meters)) to where your limits work all the way")
+    }
+
+    // MARK: transit trip on the map
+
+    @ViewBuilder
+    private func transitSign(_ j: TransitJourney) -> some View {
+        let walkMin = j.legs.reduce(0.0) { sum, leg in
+            if case let .walk(_, secs, _) = leg { return sum + secs } else { return sum }
+        } / 60
+        HStack(alignment: .center, spacing: 12) {
+            HStack(spacing: 4) { ForEach(Array(j.rides.enumerated()), id: \.offset) { _, r in LineBadge(line: r.line, size: 30) } }
+            VStack(alignment: .leading, spacing: 0) {
+                Text("\(j.minutes) min")
+                    .font(.evenFixed(32, .bold)).tracking(-1).foregroundStyle(.white)
+                    .contentTransition(.numericText())
+                Text("Leave \(TransitFormat.clock(j.departs)) · arrive \(TransitFormat.clock(j.arrives))")
+                    .font(.even(.caption, .semibold)).monospacedDigit().foregroundStyle(Color.darkMute)
+            }
+            Spacer(minLength: 4)
+            Button { plan.choose(nil) } label: {
+                Text("Walk instead").font(.even(.footnote, .bold)).foregroundStyle(.white)
+                    .padding(.horizontal, 10).frame(height: 30)
+                    .background(Color.darkRaised, in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        HStack(spacing: 6) {
+            bullet(.info, "\(j.rides.count)", j.rides.count == 1 ? "ride" : "rides",
+                   j.rides.count == 1 ? "One bus or train, no transfers." : "Two rides with one transfer. Transfers inside a station allow time for the elevators.")
+            bullet(.ok, "\(max(1, Int(walkMin.rounded())))", "min \(plan.preset.verb)",
+                   "Minutes you'll \(plan.preset.verb) in all, to the first stop, between rides and from the last stop. Every part stays within your limits.")
+            detailsButton("Every leg of the trip")
         }
     }
 
