@@ -90,8 +90,35 @@ struct TransitSection: View {
             }
             Text("Accessible stops only: any bus stop that isn't too steep for a ramp, Muni Metro's accessible platforms, and BART.")
                 .font(.even(.caption)).foregroundStyle(Color.darkMute)
+            elevatorNote
             Text("Scheduled times. Muni data reproduced with permission granted by the City and County of San Francisco.")
                 .font(.even(.caption2)).foregroundStyle(Color.darkMute)
+        }
+    }
+
+    /// Only when a BART station in the city has an elevator out: what Even is steering around.
+    @ViewBuilder private var elevatorNote: some View {
+        if let e = plan.elevators, !plan.elevatorLines.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Label("Live: Even is avoiding \(plan.elevatorLines.count == 1 ? "a BART station" : "\(plan.elevatorLines.count) BART stations") with an elevator out · checked \(e.checked.formatted(date: .omitted, time: .shortened))",
+                      systemImage: "exclamationmark.triangle.fill")
+                    .font(.even(.caption, .semibold)).foregroundStyle(Color(hex: 0xE0A100))
+                ForEach(plan.elevatorLines, id: \.self) { Text($0).font(.even(.caption)).foregroundStyle(.white) }
+            }
+        }
+    }
+
+    /// On a trip that rides BART: are its elevators known to work right now?
+    @ViewBuilder private func elevatorBadge(_ j: TransitJourney) -> some View {
+        if j.usesBART {
+            if let e = plan.elevators {
+                Label("Elevators at these BART stations are working · live, \(e.checked.formatted(date: .omitted, time: .shortened))",
+                      systemImage: "checkmark.circle.fill")
+                    .font(.even(.caption, .semibold)).foregroundStyle(Color(hex: 0x22A559))
+            } else if plan.elevatorCheckFailed {
+                Label("Couldn't check BART's elevators just now", systemImage: "wifi.slash")
+                    .font(.even(.caption, .semibold)).foregroundStyle(Color.darkMute)
+            }
         }
     }
 
@@ -112,6 +139,7 @@ struct TransitSection: View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(j.legs.enumerated()), id: \.offset) { i, leg in legRow(leg, last: i == j.legs.count - 1) }
             }
+            elevatorBadge(j)
         }
         .padding(14)
         .background(Color.darkRaised, in: RoundedRectangle(cornerRadius: 12))

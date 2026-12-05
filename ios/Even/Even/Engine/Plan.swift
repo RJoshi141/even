@@ -33,6 +33,11 @@ final class Plan {
     /// When A sits on a hill you can't get off: the nearest spot a full route to B starts from.
     private(set) var betterStart: (point: GeoPoint, meters: Double)?
     private var transitData: TransitData?
+    // live BART elevators
+    private(set) var elevators: ElevatorStatus.Snapshot?
+    private(set) var elevatorCheckFailed = false
+    private var closedStops: Set<Int> = []
+    private var elevatorTask: Task<Void, Never>?
 
     // around the map
     private(set) var tapped: GeoPoint?
@@ -75,6 +80,7 @@ final class Plan {
             router = Router(try SidewalkGraph.loadBundled())
             transitData = TransitData.loadBundled()
             recompute()
+            refreshElevators()
             refit()
         } catch {
             loadError = error.localizedDescription
@@ -228,7 +234,8 @@ final class Plan {
             if dragStart.isEmpty { transit = [] }
             return
         }
-        let options = TransitPlanner(data: transitData, router: router)
+        refreshElevators()      // no-op unless the last check is over 5 minutes old
+        let options = TransitPlanner(data: transitData, router: router, closed: closedStops)
             .journeys(from: origin.point, to: destination.point, profile: profile)
         let walk = route
         let walkMin = walk.map { $0.summary.durationS / 60 } ?? .infinity
@@ -250,6 +257,38 @@ final class Plan {
     func useBetterStart() {
         guard let b = betterStart else { return }
         move(.origin, to: Place(name: "Dropped pin", point: b.point))
+    }
+
+    /// Ask BART which elevators are out, at most every 5 minutes. Stations behind one drop out of
+    /// trip planning until it's back, and the options are planned again.
+    func refreshElevators() {
+        if let e = elevators, Date.now.timeIntervalSince(e.checked) < 300 { return }
+        guard elevatorTask == nil else { return }
+        elevatorTask = Task {
+            defer { elevatorTask = nil }
+            do {
+                let snap = try await ElevatorStatus.fetch()
+                elevators = snap
+                elevatorCheckFailed = false
+                let closed = transitData?.closedStops(snap.outages) ?? []
+                if closed != closedStops {
+                    closedStops = closed
+                    recomputeTransit()
+                    revision += 1
+                }
+            } catch {
+                elevatorCheckFailed = true
+            }
+        }
+    }
+
+    /// Outages that matter here: BART stations in San Francisco only (the feed covers the whole system).
+    /// "Powell Street · Street - Hallidie Plaza".
+    var elevatorLines: [String] {
+        guard let t = transitData else { return [] }
+        return (elevators?.outages ?? [])
+            .filter { o in t.stopStation.indices.contains { t.stopAgency[$0] == 1 && t.stopStation[$0] == o.station } }
+            .map { "\(t.stationName($0.station)) · \($0.elevator)" }
     }
 
     /// Show a transit option on the map (nil: back to the walking route).

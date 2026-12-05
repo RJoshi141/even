@@ -33,6 +33,24 @@ final class TransitData {
     /// stop -> every (pattern, position) that calls there
     let callsAt: [[(pattern: Int, pos: Int)]]
 
+    /// Stops you can't use while these elevators are out: every platform of that BART station, and the
+    /// Muni Metro station underneath when it's a street elevator the two share.
+    func closedStops(_ outages: [ElevatorStatus.Outage]) -> Set<Int> {
+        var out = Set<Int>()
+        for o in outages {
+            for i in stopName.indices where stopAgency[i] == 1 && stopStation[i] == o.station { out.insert(i) }
+            if o.street, let shared = ElevatorStatus.sharedWithMuni[o.station] {
+                for i in stopName.indices where stopAgency[i] == 0 && stopName[i].contains("\(shared) Station") { out.insert(i) }
+            }
+        }
+        return out
+    }
+
+    /// "Powell Street" for "POWL", from the schedule's own station names.
+    func stationName(_ code: String) -> String {
+        stopName.indices.first { stopAgency[$0] == 1 && stopStation[$0] == code }.map { stopName[$0] } ?? code
+    }
+
     static func loadBundled() -> TransitData? {
         guard let url = Bundle.main.url(forResource: "transit-sf", withExtension: "json"),
               let data = try? Data(contentsOf: url) else { return nil }
@@ -83,6 +101,8 @@ struct TransitJourney: Identifiable {
     var ridePaths: [(path: [[Double]], color: String)] {
         legs.compactMap { if case let .ride(line, _, _, _, _, _, _, _, path) = $0 { return (path, line.color) } else { return nil } }
     }
+    /// rides BART somewhere, so its elevators matter for this trip
+    var usesBART: Bool { rides.contains { $0.line.agency == 1 } }
     var allCoordinates: [[Double]] { walkSegments.flatMap(\.coordinates) + ridePaths.flatMap(\.path) }
     var rides: [(line: TransitData.Line, headsign: String)] {
         legs.compactMap { if case let .ride(line, headsign, _, _, _, _, _, _, _) = $0 { return (line, headsign) } else { return nil } }
@@ -97,6 +117,7 @@ struct TransitJourney: Identifiable {
 struct TransitPlanner {
     let data: TransitData
     let router: Router
+    var closed: Set<Int> = []              // stops behind an elevator that's out right now
 
     static let accessLimit = 20.0 * 60     // walk at most this long to the first stop, and from the last
     static let maxRides = 2                // one transfer
@@ -105,6 +126,7 @@ struct TransitPlanner {
     static let steepStop = 8.33            // a bus ramp onto a sidewalk steeper than ADA's ramp limit
 
     private func canUse(_ stop: Int, _ pattern: Int, _ p: Profile) -> Bool {
+        if closed.contains(stop) { return false }                   // elevator out: no way down or up
         let line = data.lines[data.patterns[pattern].route]
         if line.agency == 1 { return true }                         // BART: every station has elevators
         if line.type == 3 { return !(p.requireRamps && data.stopSlope[stop] > TransitPlanner.steepStop) }
