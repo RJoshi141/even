@@ -5,7 +5,7 @@ import SwiftUI
 extension Color {
     /// "#RRGGBB" from the GTFS feeds.
     init(gtfs hex: String) {
-        let v = UInt32(hex.trimmingCharacters(in: CharacterSet(charactersIn: "#")), radix: 16) ?? 0x666666
+        let v = UInt32(hex.trimmingCharacters(in: CharacterSet(charactersIn: "# ")), radix: 16) ?? 0x666666   // Muni pads with a space
         self.init(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
     }
 }
@@ -40,6 +40,7 @@ struct LineBadge: View {
 /// Under the route on the sign: the best transit option, one tap to see it in full.
 struct TransitHint: View {
     let journey: TransitJourney
+    var elevatorOut = false    // a station on it has an elevator out
     let onTap: () -> Void      // shows the trip on the map
 
     var body: some View {
@@ -50,6 +51,7 @@ struct TransitHint: View {
                 Text("\(journey.minutes) min").font(.even(.subheadline, .bold)).monospacedDigit().foregroundStyle(.white)
                 Text("· leave \(TransitFormat.clock(journey.departs))").font(.even(.caption, .semibold)).foregroundStyle(Color.darkMute)
                 Spacer(minLength: 0)
+                if elevatorOut { ElevatorBadge().scaleEffect(1.5).padding(.trailing, 4) }
                 Image(systemName: "chevron.right").font(.system(size: 12, weight: .heavy)).foregroundStyle(Color.darkMute)
             }
             .padding(.horizontal, 10).frame(height: 40)
@@ -57,7 +59,7 @@ struct TransitHint: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Or ride \(journey.rides.map { $0.line.short }.joined(separator: " then ")), \(journey.minutes) minutes. Show it on the map")
+        .accessibilityLabel("Or ride \(journey.rides.map { $0.line.agency == 1 ? "BART" : "Muni \($0.line.short)" }.joined(separator: " then ")), \(journey.minutes) minutes\(elevatorOut ? ", elevator out on the way" : ""). Show it on the map")
     }
 }
 
@@ -69,7 +71,7 @@ struct TransitSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Or take transit").font(.even(.headline)).foregroundStyle(.white)
+                Text("Or take transit").font(.even(.headline)).foregroundStyle(.white).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Text("tap one to see it on the map").font(.even(.caption)).foregroundStyle(Color.darkMute)
             }
@@ -80,6 +82,7 @@ struct TransitSection: View {
                 } label: { card(j, on: plan.chosen == i) }
                 .buttonStyle(.plain)
                 .accessibilityHint(plan.chosen == i ? "Back to the walking route" : "Show this trip on the map")
+                .accessibilityAddTraits(plan.chosen == i ? .isSelected : [])
             }
             if plan.chosen != nil {
                 Button { plan.choose(nil) } label: {
@@ -96,15 +99,16 @@ struct TransitSection: View {
         }
     }
 
-    /// Only when a BART station in the city has an elevator out: what Even is steering around.
+    /// Live elevators, quietly: only the stations a trip uses get the loud banner (in its card above).
     @ViewBuilder private var elevatorNote: some View {
-        if let e = plan.elevators, !plan.elevatorLines.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                Label("Live: Even is avoiding \(plan.elevatorLines.count == 1 ? "a BART station" : "\(plan.elevatorLines.count) BART stations") with an elevator out · checked \(e.checked.formatted(date: .omitted, time: .shortened))",
-                      systemImage: "exclamationmark.triangle.fill")
-                    .font(.even(.caption, .semibold)).foregroundStyle(Color(hex: 0xE0A100))
-                ForEach(plan.elevatorLines, id: \.self) { Text($0).font(.even(.caption)).foregroundStyle(.white) }
+        let checked = [plan.elevators?.checked, plan.muniElevators?.checked].compactMap { $0 }.max()
+        if let checked {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                ElevatorGlyph(size: 12).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
+                Text("Elevators checked live at \(checked.formatted(date: .omitted, time: .shortened)). Trips skip stations where one is out\(plan.elevatorLines.isEmpty ? "" : " (\(plan.elevatorLines.count) right now)").")
             }
+            .font(.even(.caption)).foregroundStyle(Color.darkMute)
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -112,8 +116,8 @@ struct TransitSection: View {
     @ViewBuilder private func elevatorBadge(_ j: TransitJourney) -> some View {
         if j.usesBART {
             if let e = plan.elevators {
-                Label("Elevators at these BART stations are working · live, \(e.checked.formatted(date: .omitted, time: .shortened))",
-                      systemImage: "checkmark.circle.fill")
+                Label { Text("Elevators at these BART stations are working · live, \(e.checked.formatted(date: .omitted, time: .shortened))") }
+                      icon: { ElevatorGlyph(size: 14) }
                     .font(.even(.caption, .semibold)).foregroundStyle(Color(hex: 0x22A559))
             } else if plan.elevatorCheckFailed {
                 Label("Couldn't check BART's elevators just now", systemImage: "wifi.slash")
@@ -126,7 +130,7 @@ struct TransitSection: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 ForEach(Array(j.rides.enumerated()), id: \.offset) { i, r in
-                    if i > 0 { Image(systemName: "chevron.right").font(.system(size: 10, weight: .heavy)).foregroundStyle(Color.darkMute) }
+                    if i > 0 { Image(systemName: "chevron.right").font(.system(size: 10, weight: .heavy)).foregroundStyle(Color.darkMute).accessibilityHidden(true) }
                     LineBadge(line: r.line)
                 }
                 Spacer(minLength: 4)
@@ -138,6 +142,10 @@ struct TransitSection: View {
             }
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(j.legs.enumerated()), id: \.offset) { i, leg in legRow(leg, last: i == j.legs.count - 1) }
+            }
+            let warn = plan.elevatorWarnings(j)
+            if !warn.isEmpty {
+                ElevatorBanner(level: .out, title: "Elevator out on this trip", lines: warn, note: "Use another entrance", compact: true)
             }
             elevatorBadge(j)
         }

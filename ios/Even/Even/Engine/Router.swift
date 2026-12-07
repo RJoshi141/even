@@ -350,6 +350,36 @@ final class Router {
                                access: access, verdict: verdict, coordinates: g.coords(best))
     }
 
+    // MARK: crosswalks around a stop
+
+    /// A crosswalk's curbs, best to worst.
+    enum CurbState: Int, Comparable {
+        case ramp, unknown, worn, none
+        static func < (a: CurbState, b: CurbState) -> Bool { a.rawValue < b.rawValue }
+    }
+
+    /// Crosswalks within `m` meters, one per crosswalk with its worst curb, and its midpoint for the map.
+    func crossings(near pt: GeoPoint, within m: Double = 60) -> [(point: [Double], curb: CurbState)] {
+        let (kx, ky) = Geo.metersPerDegree(pt.lat)
+        let dLon = 2 * m / kx, dLat = 2 * m / ky        // cheap box test on an edge's first point first
+        var worst: [Int: (edge: Int, curb: CurbState)] = [:]
+        for e in 0..<g.edgeCount where g.kind[e] == "crossing" {
+            let k = g.geomStart[e]
+            if abs(g.xy[2 * k] - pt.lon) > dLon || abs(g.xy[2 * k + 1] - pt.lat) > dLat { continue }
+            if edgeDistance(e, pt, scaleX: kx / ky) * ky > m { continue }
+            let curb: CurbState = g.curb[e] == "barrier" ? .none
+                : g.steepRamp[e] || g.poorRamp[e] ? .worn
+                : g.curb[e] == "ramp" || g.curb[e] == "flush" ? .ramp : .unknown
+            let key = g.osm[e] != 0 ? g.osm[e] : -(e + 1)      // a crosswalk split into edges counts once
+            if let w = worst[key], w.curb >= curb { continue }
+            worst[key] = (e, curb)
+        }
+        return worst.values.map { w in
+            let c = g.coords(w.edge)
+            return (c[c.count / 2], w.curb)
+        }
+    }
+
     // MARK: slope layer
 
     func pathClass(_ e: Int, _ p: Profile) -> PathClass? {
@@ -458,7 +488,18 @@ final class Router {
         return v
     }
 
-    func point(ofNode n: Int) -> GeoPoint { GeoPoint(lat: g.lat[n], lon: g.lon[n]) }
+    /// The best time among sidewalk nodes within `within` meters of a point (a parked car, a stop).
+    func timeNear(_ pt: GeoPoint, _ time: [Double], within: Double = 40) -> Double? {
+        let dLat = within / 110_540, dLon = within / (111_320 * cos(pt.lat * .pi / 180))
+        var best: Double?
+        for i in 0..<g.nodeCount where time[i].isFinite && abs(g.lat[i] - pt.lat) < dLat && abs(g.lon[i] - pt.lon) < dLon {
+            if Geo.dist([g.lon[i], g.lat[i]], [pt.lon, pt.lat]) > within { continue }
+            if best == nil || time[i] < best! { best = time[i] }
+        }
+        return best
+    }
+
+        func point(ofNode n: Int) -> GeoPoint { GeoPoint(lat: g.lat[n], lon: g.lon[n]) }
 
     /// The node with a finite time that's nearest a point, and how far it is.
     func nearestReached(to pt: GeoPoint, _ time: [Double]) -> (point: GeoPoint, meters: Double)? {

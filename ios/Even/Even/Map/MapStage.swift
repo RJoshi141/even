@@ -7,12 +7,14 @@ struct MapStage: View {
     let controller: RisoMapController
     let insets: UIEdgeInsets          // the space the cards leave free, for fitting the ring
     let slopeLayer: Bool
+    let stopsLayer: Bool
+    var parkingLayer = false
     @State private var reachAngle: Double = 40
 
     var body: some View {
         ZStack {
             RisoMap(controller: controller)
-            MapMarks(plan: plan, controller: controller, reachAngle: $reachAngle)
+            MapMarks(plan: plan, controller: controller, stopsLayer: stopsLayer, parkingLayer: parkingLayer, reachAngle: $reachAngle)
         }
         .coordinateSpace(.named("map"))
         .ignoresSafeArea()
@@ -107,12 +109,22 @@ struct MapStage: View {
 private struct MapMarks: View {
     let plan: Plan
     let controller: RisoMapController
+    let stopsLayer: Bool
+    let parkingLayer: Bool
     @Binding var reachAngle: Double
+
+    static let stopsZoom = 15.5      // stops show from about a dozen blocks across
+    static let maxStops = 200        // never more marks than this at once
+    static let maxParking = 120
+    static let parkingZoom = 15.5    // every blue zone in the ring from here; below it, the closest few
 
     var body: some View {
         let _ = controller.camera.n
         ZStack {
             Color.clear.allowsHitTesting(false)
+            stopCrossings
+            stopMarks
+            parkingMarks
             if let ring = controller.ringOnScreen, ring.radius > 12, let labels {
                 let angle = badgeAngle(ring)
                 let badge = max(18, min(26, ring.radius / 8))
@@ -214,7 +226,7 @@ private struct MapMarks: View {
                     }
                 }
         } else {
-            badge.allowsHitTesting(false)
+            badge.allowsHitTesting(false).accessibilityHidden(true)     // the sign below says the same
         }
     }
 
@@ -230,6 +242,105 @@ private struct MapMarks: View {
         reachAngle = angle
         plan.ringDrag = (angle, meters)
         plan.setMinutes(Int((meters / perMin).rounded()))
+    }
+
+    // MARK: stops
+
+    /// The stops on screen once you're zoomed in, plus the open one wherever it is.
+    /// BART stations stay off in reach mode, where the station dots already show them.
+    private var visibleStops: [TransitData.Mark] {
+        let open = plan.stop?.mark
+        guard stopsLayer, controller.zoom >= MapMarks.stopsZoom, let t = plan.transitData else { return open.map { [$0] } ?? [] }
+        let v = controller.visible()
+        let reach = plan.mode == .reach
+        var out: [TransitData.Mark] = []
+        for m in t.marks where m.point.lon >= v.w && m.point.lon <= v.e && m.point.lat >= v.s && m.point.lat <= v.n {
+            if reach && t.stopAgency[m.id] == 1 { continue }
+            out.append(m)
+            if out.count == MapMarks.maxStops { break }
+        }
+        if let open, !out.contains(where: { $0.id == open.id }) { out.append(open) }
+        return out
+    }
+
+    @ViewBuilder private var stopMarks: some View {
+        let open = plan.stop?.mark.id
+        ForEach(visibleStops) { m in
+            let usable = plan.canBoard(m)
+            let name = plan.transitData?.stopName[m.id] ?? ""
+            Button { withAnimation(.snappy) { plan.openStop(m) } } label: {
+                StopMark(rail: m.rail, usable: usable, lit: m.id == open, alert: !plan.alerts(for: m, local: true).isEmpty,
+                         elevator: plan.elevatorFlag(m))
+                    .frame(width: 32, height: 32)       // a finger-sized target around a small mark
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .position(controller.point(for: m.point))
+            .accessibilityLabel("\(m.rail ? "Station" : "Bus stop"), \(name)\(plan.elevatorFlag(m) == nil ? "" : ", elevator out")\(usable ? "" : ", you can't board here")\(plan.alerts(for: m, local: true).isEmpty ? "" : ", has a Muni alert")")
+            .accessibilityAddTraits(m.id == open ? .isSelected : [])
+        }
+    }
+
+    // MARK: parking
+
+    /// Blue zones inside the ring (on screen when there's none), nearest the target first.
+    /// The open card's options always show, wherever they are.
+    private var visibleParking: [BlueZones.Spot] {
+        let shown = plan.parking?.options.map(\.spot) ?? []
+        guard parkingLayer, let zones = plan.blueZones else { return shown }
+        let t = plan.parkingTarget.point
+        // zoomed out: just the few closest to the target, so the route stays readable
+        guard controller.zoom >= MapMarks.parkingZoom else {
+            let near = zones.near(t, within: Plan.parkingNearM).prefix(Plan.parkingOptions).map(\.spot)
+            return near + shown.filter { s in !near.contains { $0.id == s.id } }
+        }
+        let v = controller.visible()
+        let ring = controller.ringOnScreen
+        var out = zones.spots.filter { s in
+            guard s.lon >= v.w && s.lon <= v.e && s.lat >= v.s && s.lat <= v.n else { return false }
+            guard let ring else { return true }
+            let p = controller.point(for: s.point)
+            return hypot(p.x - ring.center.x, p.y - ring.center.y) <= ring.radius
+        }
+        out.sort { Geo.dist([$0.lon, $0.lat], [t.lon, t.lat]) < Geo.dist([$1.lon, $1.lat], [t.lon, t.lat]) }
+        out = Array(out.prefix(MapMarks.maxParking))
+        for s in shown where !out.contains(where: { $0.id == s.id }) { out.append(s) }
+        return out
+    }
+
+    @ViewBuilder private var parkingMarks: some View {
+        let open = plan.parking?.spot.id
+        ForEach(visibleParking) { s in
+            Button { withAnimation(.snappy) { plan.openParking(s) } } label: {
+                ParkingMark(lit: s.id == open, size: 16)
+                    .frame(width: 32, height: 32)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .position(controller.point(for: s.point))
+            .accessibilityLabel("Blue zone parking, \(s.title)")
+            .accessibilityAddTraits(s.id == open ? .isSelected : [])
+        }
+    }
+
+    /// Around the open stop: each crosswalk's curbs, ramps included, so you can see how to reach it.
+    @ViewBuilder private var stopCrossings: some View {
+        if let s = plan.stop {
+            ForEach(Array(s.crossings.enumerated()), id: \.offset) { _, c in
+                CurbMarker(kind: curbKind(c.curb))
+                    .position(controller.point(for: c.point))
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
+    private func curbKind(_ c: Router.CurbState) -> CurbMarker.Kind {
+        switch c {
+        case .ramp: .ramp
+        case .unknown: .unknown
+        case .worn: .poorRamp
+        case .none: .barrier
+        }
     }
 
     // MARK: marks
@@ -316,7 +427,8 @@ private struct MapMarks: View {
                 .onChanged { v in plan.drag(which, to: controller.coordinate(at: v.location)) }
                 .onEnded { v in plan.endDrag(which, at: controller.coordinate(at: v.location)) })
             .accessibilityElement()
-            .accessibilityLabel(which == .origin ? "Start, \(place.name)" : "Destination, \(place.name)")
+            .accessibilityLabel(which == .origin ? "Start, A, \(place.name)" : "Destination, B, \(place.name)")
+            .accessibilityHint("Change it in the trip card at the top")
     }
 }
 
@@ -377,6 +489,48 @@ private struct TourPin: ViewModifier {
     let on: Bool
     func body(content: Content) -> some View {
         if on { content.tourTarget(.pin) } else { content }
+    }
+}
+
+/// A stop on the map: a bus or a train in a small square. Blue when its card is open,
+/// faded and struck through when your profile can't board there.
+private struct StopMark: View {
+    let rail: Bool
+    let usable: Bool
+    let lit: Bool
+    var alert = false       // Muni says this stop is moved or closed
+    var elevator: Plan.ElevatorFlag? = nil
+
+    var body: some View {
+        mark.overlay(alignment: .topLeading) {
+            if let elevator { ElevatorBadge(closed: elevator == .closed).offset(x: -7, y: -7) }
+        }
+        .overlay(alignment: .topTrailing) {
+            if alert {
+                Text("!").font(.evenFixed(9, .heavy)).foregroundStyle(Color.ink)
+                    .frame(width: 11, height: 11).background(Color.sun)
+                    .overlay(Rectangle().stroke(Color.ink, lineWidth: 1))
+                    .offset(x: 6, y: -6)
+            }
+        }
+    }
+
+    private var mark: some View {
+        Image(systemName: rail ? "tram.fill" : "bus.fill")
+            .font(.system(size: lit ? 10 : 8, weight: .bold))
+            .foregroundStyle(lit ? Color.white : Color.risoInk)
+            .frame(width: lit ? 22 : 16, height: lit ? 22 : 16)
+            .background(lit ? Color.brand : Color.risoPaper)
+            .overlay(Rectangle().stroke(Color.risoInk, lineWidth: 1.5))
+            .overlay {
+                if !usable && !lit {
+                    Path { p in p.move(to: .init(x: 0, y: 16)); p.addLine(to: .init(x: 16, y: 0)) }
+                        .stroke(Color.risoInk, lineWidth: 1.5)
+                }
+            }
+            .background(Rectangle().fill(Color.risoInk).offset(x: 2, y: 2))
+            .opacity(usable || lit ? 1 : 0.55)
+            .animation(.snappy(duration: 0.2), value: lit)
     }
 }
 

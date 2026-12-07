@@ -27,7 +27,7 @@ struct PlaceSearchView: View {
                     if query.isEmpty {
                         if allowsCurrentLocation { currentLocationButton }
                         if let errorText { errorCard(errorText) }
-                        Text("Suggested").shout(.caption).foregroundStyle(.secondary)
+                        Text("Suggested").shout(.caption).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
                         list(Places.suggestions)
                     } else if !results.isEmpty {
                         list(results)
@@ -59,6 +59,9 @@ struct PlaceSearchView: View {
                     .font(.evenFixed(34, .bold)).tracking(-1)
                     .foregroundStyle(Color.brand)
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(title == "From" ? "Start from?" : "Going to?")
+            .accessibilityAddTraits(.isHeader)
             Spacer()
             Button { dismiss() } label: {
                 Image(systemName: "xmark")
@@ -74,7 +77,7 @@ struct PlaceSearchView: View {
 
     private var searchField: some View {
         HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .bold))
+            Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .bold)).accessibilityHidden(true)
             TextField("Search places or addresses", text: $query)
                 .font(.even(.body))
                 .focused($fieldFocused)
@@ -108,9 +111,10 @@ struct PlaceSearchView: View {
                     .background(Color.white, in: Circle())
                     .overlay(Circle().stroke(Color.ink, lineWidth: 2))
                     .foregroundStyle(Color.brand)
+                    .accessibilityHidden(true)
                 Text(locating ? "Finding you…" : "Use my location").shout(.subheadline)
                 Spacer()
-                Image(systemName: "arrow.right").font(.system(size: 15, weight: .bold))
+                Image(systemName: "arrow.right").font(.system(size: 15, weight: .bold)).accessibilityHidden(true)
             }
             .foregroundStyle(Color.onBrand)
             .padding(.horizontal, 14)
@@ -157,6 +161,7 @@ struct PlaceSearchView: View {
                     .frame(width: 30, height: 30)
                     .background(Color.white, in: Circle())
                     .overlay(Circle().stroke(Color.ink, lineWidth: 1.5))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(place.name)
                         .font(.even(.body, .semibold))

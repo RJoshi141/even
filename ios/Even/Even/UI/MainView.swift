@@ -11,7 +11,8 @@ struct MainView: View {
     @AppStorage("onboarded") private var onboarded = true
     @State private var details = false
     @State private var panel: MapPanel?
-    @State private var slope = false
+    @AppStorage("stopsLayer") private var stops = true
+    @AppStorage("parkingLayer") private var parking = false
     @State private var topH: CGFloat = 0
     @State private var bottomH: CGFloat = 0
     @AppStorage("look") private var look: MapLook = .peach
@@ -24,11 +25,12 @@ struct MainView: View {
             ZStack(alignment: .top) {
                 MapStage(plan: plan, controller: controller,
                          insets: UIEdgeInsets(top: safe.top + topH + 12, left: 16, bottom: safe.bottom + bottomH + 12, right: 64),
-                         slopeLayer: slope)
+                         slopeLayer: false, stopsLayer: stops, parkingLayer: parking)     // slope layer button removed; MapStage still supports it
 
                 VStack(spacing: 10) {
                     JourneyCard(plan: plan, editing: $editing, expanded: $expanded, profileMenu: $profileMenu)
                         .tourTarget(.trip)
+                        .accessibilitySortPriority(3)       // VoiceOver: the question, the answer, the tools, then the map
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if !expanded { topH = $0 } }
                     // map buttons down the right edge; the legend opens beside them
                     HStack(alignment: .top, spacing: 10) {
@@ -45,14 +47,16 @@ struct MainView: View {
                         }
                         .id(panel)
                         .transition(.scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
-                        MapButtons(panel: $panel.animation(.snappy), slope: $slope, onFit: { plan.refit() })
+                        MapButtons(panel: $panel.animation(.snappy), stops: $stops, parking: $parking, onFit: { plan.refit() })
                             .tourTarget(.tools)
                     }
+                    .accessibilitySortPriority(1)
                     .opacity(expanded ? 0 : 1)
                     .allowsHitTesting(!expanded)
                     Spacer(minLength: 0)
                     bottom
                         .tourTarget(.sign)
+                        .accessibilitySortPriority(2)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomH = $0 }
                 }
                 .padding(.horizontal, 12)
@@ -63,7 +67,10 @@ struct MainView: View {
                 if profileMenu {
                     Color.black.opacity(0.001).ignoresSafeArea()      // a tap anywhere else closes it
                         .onTapGesture { withAnimation(.snappy(duration: 0.2)) { profileMenu = false } }
+                        .accessibilityHidden(true)
                     ProfileMenu(plan: plan) { withAnimation(.snappy(duration: 0.2)) { profileMenu = false } }
+                        .accessibilityAddTraits(.isModal)
+                        .accessibilityAction(.escape) { withAnimation(.snappy(duration: 0.2)) { profileMenu = false } }
                         .padding(.top, 62)
                         .padding(.trailing, 14)
                         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -74,6 +81,7 @@ struct MainView: View {
                 if touring {
                     TourOverlay(anchors: anchors, proxy: geo) { withAnimation(.snappy) { touring = false }; toured = true }
                         .transition(.opacity)
+                        .accessibilityAddTraits(.isModal)
                 }
             }
         }
@@ -95,15 +103,34 @@ struct MainView: View {
         }
         .sheet(isPresented: $details) { DetailsSheet(plan: plan) }
         .onChange(of: plan.mode) { if panel == .legend { panel = nil }; profileMenu = false }
+        .onChange(of: parking) { if parking { plan.showNearestParking() } else { plan.closeParking() } }
+        .onChange(of: spoken) { if !spoken.isEmpty { AccessibilityNotification.Announcement(spoken).post() } }
         .onChange(of: plan.tapped == nil) { expanded = false }
         .onChange(of: editing == nil) { if editing == nil { expanded = false } }
         .animation(.snappy, value: plan.inspected != nil)
+        .animation(.snappy, value: plan.stop?.mark.id)
+        .animation(.snappy, value: plan.parking?.spot.id)
         .sensoryFeedback(.impact(weight: .light), trigger: plan.minutes)
         .preferredColorScheme(.light)
     }
 
+    /// What VoiceOver says when the route changes, since the map can't be seen: "Route, 50 min, gets close".
+    private var spoken: String {
+        guard plan.mode == .route else { return "" }
+        if let j = plan.chosenJourney { return "Transit, \(j.minutes) minutes, leave \(TransitFormat.clock(j.departs))" }
+        guard let r = plan.route else { return plan.routeError ?? "" }
+        let fit = !r.reachesDestination ? "gets close" : r.fitsProfile ? "fits you" : "over your limits"
+        return "Route to \(plan.destination.name), \(Format.duration(r.summary.durationS)), \(fit)"
+    }
+
     @ViewBuilder private var bottom: some View {
-        if let info = plan.inspected {
+        if let info = plan.parking {
+            ParkingCard(info: info, plan: plan)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+        } else if let info = plan.stop {
+            StopCard(info: info, plan: plan)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+        } else if let info = plan.inspected {
             InspectCard(info: info, plan: plan)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
         } else {

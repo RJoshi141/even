@@ -33,3 +33,6 @@ web/dist/
 pipeline/data/
 *.osm.pbf
 *.tif
+
+# iOS API keys (copy ios/Secrets.example.plist to ios/Even/Even/Secrets.plist)
+ios/Even/Even/Secrets.plist

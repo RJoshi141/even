@@ -8,7 +8,8 @@ enum MapPanel: Hashable { case legend, style, help }
 
 struct MapButtons: View {
     @Binding var panel: MapPanel?
-    @Binding var slope: Bool
+    @Binding var stops: Bool
+    @Binding var parking: Bool
     var onFit: () -> Void
     @AppStorage("toolsFolded") private var folded = false      // remembered between launches
 
@@ -21,7 +22,9 @@ struct MapButtons: View {
                 Group {
                     toggle(.legend, "list.bullet", "Legend")
                     divider
-                    button("square.3.layers.3d", "Slope layer", on: slope) { slope.toggle() }
+                    button("bus", "Bus stops", on: stops) { stops.toggle() }
+                    divider
+                    button("parkingsign", "Blue zone parking", on: parking) { parking.toggle() }
                     divider
                     button("viewfinder", "Fit on screen", on: false, action: onFit)
                     divider
@@ -91,6 +94,7 @@ private struct ChromeCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.evenFixed(11, .bold)).tracking(1.4).textCase(.uppercase)
                 .foregroundStyle(Color.risoInk.opacity(0.6)).padding(.top, 4)
+                .accessibilityAddTraits(.isHeader)
             content
         }
         .padding(14)
@@ -109,7 +113,7 @@ struct StyleCard: View {
             ForEach(MapLook.allCases) { l in
                 Button { look = l } label: {
                     HStack(spacing: 10) {
-                        Image(uiImage: swatch(l)).frame(width: 26)
+                        Image(uiImage: swatch(l)).frame(width: 26).accessibilityHidden(true)
                         Text(l.name).font(.even(.footnote, .bold)).foregroundStyle(Color.risoInk)
                         Spacer(minLength: 0)
                         if look == l {
@@ -144,7 +148,7 @@ struct HelpCard: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: icon).font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(Color.risoInk).frame(width: 26)
+                    .foregroundStyle(Color.risoInk).frame(width: 26).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(t).font(.even(.footnote, .bold)).foregroundStyle(Color.risoInk)
                     Text(d).font(.even(.caption2)).foregroundStyle(Color.risoInk.opacity(0.7))
@@ -184,6 +188,10 @@ struct LegendCard: View {
                 row(AnyView(LetterPin(letter: "A", size: 20)), "Start", "Drag it to move")
                 row(AnyView(LetterPin(letter: "B", size: 20)), "Destination", "Drag it to move")
                 row(AnyView(Rectangle().fill(Color.risoInk).frame(width: 12, height: 12)), "Crossing", "Each step is a stop on the line")
+                row(AnyView(stopSwatch), "Bus stop or station", "Zoom in to see them, tap one for details")
+                row(AnyView(CurbMarker(kind: .ramp)), "Curb ramp", "Around a stop you've tapped")
+                row(AnyView(ElevatorBadge().scaleEffect(1.4)), "Elevator out", "Amber: use another entrance. Red: closed to you")
+                row(AnyView(ParkingMark(size: 16)), "Blue zone", "Disabled parking, tap for the way from it")
             }
         }
         .padding(14)
@@ -196,6 +204,13 @@ struct LegendCard: View {
         HStack(spacing: 2) { ForEach(0..<5, id: \.self) { _ in Circle().fill(Color.risoInk).frame(width: 3, height: 3) } }
     }
 
+    private var stopSwatch: some View {
+        Image(systemName: "bus.fill").font(.system(size: 8, weight: .bold)).foregroundStyle(Color.risoInk)
+            .frame(width: 16, height: 16).background(Color.risoPaper)
+            .overlay(Rectangle().stroke(Color.risoInk, lineWidth: 1.5))
+            .background(Rectangle().fill(Color.risoInk).offset(x: 2, y: 2))
+    }
+
     private func disc(_ fill: Color, _ stroke: Color) -> some View {
         Circle().fill(fill).frame(width: 14, height: 14).overlay(Circle().stroke(stroke, lineWidth: 2.5))
             .background(Circle().stroke(Color.risoInk, lineWidth: 4))
@@ -206,6 +221,7 @@ struct LegendCard: View {
     private func label(_ t: String) -> some View {
         Text(t).font(.evenFixed(11, .bold)).tracking(1.4).textCase(.uppercase).foregroundStyle(Color.risoInk.opacity(0.6))
             .padding(.top, 4)
+            .accessibilityAddTraits(.isHeader)
     }
 
     private func row(_ sw: AnyView, _ t: String, _ d: String) -> some View {
@@ -224,6 +240,7 @@ struct LegendCard: View {
 struct InspectCard: View {
     let info: InspectResponse
     let plan: Plan
+    @AccessibilityFocusState private var titleFocused: Bool
 
     private var title: String {
         if !info.found { return "Open spot" }
@@ -262,6 +279,8 @@ struct InspectCard: View {
                             .font(.evenFixed(11, .bold)).tracking(1.4).textCase(.uppercase).foregroundStyle(Color.darkMute)
                     }
                     Text(title).font(.even(.title3, .bold)).foregroundStyle(.white)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityFocused($titleFocused)
                     HStack(spacing: 6) {
                         if info.found { Circle().fill(dot).frame(width: 8, height: 8) }
                         Text(info.found ? (info.verdict ?? "") : "No sidewalk data here. You can still start or end a route here.")
@@ -294,6 +313,8 @@ struct InspectCard: View {
         .padding(16)
         .background(Color.darkPanel, in: RoundedRectangle(cornerRadius: 14))
         .environment(\.colorScheme, .dark)
+        .onAppear { titleFocused = true }
+        .onChange(of: info.point.lat) { titleFocused = true }
     }
 
     private func fact(_ label: String, _ value: String) -> some View {
@@ -303,6 +324,7 @@ struct InspectCard: View {
         }
         .padding(10).frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.darkRaised, in: RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement(children: .combine)
     }
 
     private func action(_ letter: String, _ t: String, _ s: String, primary: Bool, _ go: @escaping () -> Void) -> some View {

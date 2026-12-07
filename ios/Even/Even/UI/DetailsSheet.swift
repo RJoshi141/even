@@ -36,7 +36,7 @@ struct DetailsSheet: View {
 
     private func head(_ title: String, hint: String? = nil) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.even(.headline)).foregroundStyle(.white)
+            Text(title).font(.even(.headline)).foregroundStyle(.white).accessibilityAddTraits(.isHeader)
             Spacer()
             if let hint { Text(hint).font(.even(.caption)).foregroundStyle(Color.darkMute) }
         }
@@ -53,13 +53,14 @@ struct DetailsSheet: View {
     private func hills(_ route: Route, _ lim: Profile) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("The hills on the way").font(.even(.headline)).foregroundStyle(.white)
+                Text("The hills on the way").font(.even(.headline)).foregroundStyle(.white).accessibilityAddTraits(.isHeader)
                 Spacer()
                 HStack(spacing: 6) {
                     Rectangle().stroke(style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])).frame(width: 18, height: 1.5)
                     Text("Your limits").font(.even(.caption))
                 }
                 .foregroundStyle(Color.darkMute)
+                .accessibilityHidden(true)
             }
             HillChart(route: route, profile: lim) { plan.hover = $0 }
                 .padding(12)
@@ -71,6 +72,7 @@ struct DetailsSheet: View {
                 Spacer()
                 LetterPin(letter: "B", size: 18)
             }
+            .accessibilityHidden(true)      // a drag hint; the chart speaks for itself
         }
     }
 
@@ -82,11 +84,9 @@ struct DetailsSheet: View {
             head("Watch for")
             FlowLayout(spacing: 8) {
                 if items.isEmpty {
-                    chip("✓", "Every curb is ramped", Color(hex: 0x22A559))
+                    chip(AnyView(CurbMarker(kind: .ramp)), "Every curb is ramped")
                 } else {
-                    ForEach(items, id: \.self) { it in
-                        chip(it.glyph, it.text, it.kind == .warn ? .signRed : it.kind == .mod ? Color(hex: 0xE0A100) : Color(hex: 0x6B7280))
-                    }
+                    ForEach(items, id: \.self) { it in chip(watchIcon(it.glyph), it.text) }
                 }
             }
             if let why = Copy.avoided(res) {
@@ -97,14 +97,24 @@ struct DetailsSheet: View {
         }
     }
 
-    private func chip(_ glyph: String, _ text: String, _ color: Color) -> some View {
-        HStack(spacing: 6) {
-            Text(glyph).font(.evenFixed(11, .bold)).foregroundStyle(.white)
-                .frame(width: 18, height: 18).background(color, in: Circle())
+    /// the same marks as on the map, so a chip and the spot it's about look alike
+    private func watchIcon(_ glyph: String) -> AnyView {
+        switch glyph {
+        case "≡": AnyView(StairsGlyph(size: 16).foregroundStyle(Color.signRed))
+        case "×": AnyView(CurbMarker(kind: .barrier))
+        case "!": AnyView(CurbMarker(kind: .poorRamp))
+        default: AnyView(CurbMarker(kind: .unknown))
+        }
+    }
+
+    private func chip(_ icon: AnyView, _ text: String) -> some View {
+        HStack(spacing: 7) {
+            icon.frame(width: 18, height: 18)
             Text(text).font(.even(.footnote, .semibold)).foregroundStyle(.white)
         }
-        .padding(.leading, 5).padding(.trailing, 10).padding(.vertical, 5)
+        .padding(.leading, 6).padding(.trailing, 10).padding(.vertical, 5)
         .background(Color.darkRaised, in: Capsule())
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: steps
@@ -355,8 +365,10 @@ struct HillChart: View {
 
     private var spoken: String {
         let over = route.segments.filter { $0.slope == .over }.reduce(0) { $0 + $1.lengthM }
-        if over == 0 { return "Stays within your limits the whole way" }
-        return "\(Int((over / total * 100).rounded())) percent of the way is over your limits"
+        let up = route.segments.map(\.grade).max() ?? 0, down = -(route.segments.map(\.grade).min() ?? 0)
+        let steepest = "Steepest climb \(Format.percent(max(0, up))), steepest drop \(Format.percent(max(0, down)))"
+        if over == 0 { return "Stays within your limits the whole way. \(steepest)" }
+        return "\(Int((over / total * 100).rounded())) percent of the way is over your limits. \(steepest)"
     }
 }
 

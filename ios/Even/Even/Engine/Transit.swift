@@ -7,6 +7,7 @@ final class TransitData {
         struct Stops: Decodable {
             let name: [String], lat: [Double], lon: [Double], node: [Int], slope: [Double]
             let agency: [Int], station: [String?], rail_ok: [Bool]
+            let code: [String?]?        // 511 stopcode, missing in older files
         }
         struct Routes: Decodable {
             let short: [String], long: [String], type: [Int], agency: [Int], color: [String], text: [String]
@@ -14,24 +15,123 @@ final class TransitData {
         struct Pattern: Decodable {
             let route: Int, headsign: String, stops: [Int], offsets: [Int]
             let weekday: [Int], saturday: [Int], sunday: [Int]
+            let shape: Int?, cuts: [Int]?           // missing in files from before shapes
         }
+        struct Shapes: Decodable { let n: [Int], g: [Int] }
         let stops: Stops
         let routes: Routes
         let patterns: [Pattern]
+        let shapes: Shapes?
     }
 
     struct Line { let short: String, long: String, type: Int, agency: Int, color: String, text: String }
     struct Pattern {
         let route: Int, headsign: String, stops: [Int], offsets: [Int]
         let starts: [String: [Int]]       // day -> first-stop departures, seconds after midnight, sorted
+        let shape: Int                    // index into shapes, -1 for none
+        let cuts: [Int]                   // per stop: the shape segment it sits on
+    }
+    /// The streets each pattern runs along, [lon, lat] points.
+    let shapes: [[[Double]]]
+
+    /// A ride from one stop of a pattern to a later one, along the streets when the shape is known.
+    func ridePath(_ pi: Int, from a: Int, to b: Int) -> [[Double]] {
+        let pat = patterns[pi]
+        let ends = [pat.stops[a], pat.stops[b]].map { [stopPoint[$0].lon, stopPoint[$0].lat] }
+        guard pat.shape >= 0, pat.cuts.count == pat.stops.count else {
+            return pat.stops[a...b].map { [stopPoint[$0].lon, stopPoint[$0].lat] }
+        }
+        let sh = shapes[pat.shape], lo = pat.cuts[a] + 1, hi = pat.cuts[b]
+        return [ends[0]] + (lo <= hi ? Array(sh[lo...hi]) : []) + [ends[1]]
     }
 
     let stopName: [String], stopNode: [Int], stopSlope: [Double], stopAgency: [Int]
     let stopStation: [String?], stopRailOK: [Bool], stopPoint: [GeoPoint]
+    let stopCode: [String?]
     let lines: [Line]
     let patterns: [Pattern]
     /// stop -> every (pattern, position) that calls there
     let callsAt: [[(pattern: Int, pos: Int)]]
+    /// stop -> the lines that call there
+    let stopRoutes: [[Int]]
+
+    /// One mark on the map per bus stop, one per BART station (its platforms share it).
+    struct Mark: Identifiable {
+        let id: Int
+        let point: GeoPoint
+        let stops: [Int]
+        let rail: Bool          // a train stops here, not only buses
+    }
+    let marks: [Mark]
+
+    static let steepStop = 8.33            // a bus ramp onto a sidewalk steeper than ADA's ramp limit
+
+    /// Why someone can or can't get on, best first.
+    enum Boarding: Int, Comparable {
+        case ok, steep, platform, closed
+        static func < (a: Boarding, b: Boarding) -> Bool { a.rawValue < b.rawValue }
+    }
+
+    /// Can this profile get on this line here? The planner and the stop card both ask this.
+    func boarding(_ stop: Int, _ line: Line, _ p: Profile, closed: Set<Int>) -> Boarding {
+        if closed.contains(stop) { return .closed }                 // elevator out: no way down or up
+        if line.agency == 1 { return .ok }                          // BART: every station has elevators
+        if line.type == 3 { return p.requireRamps && stopSlope[stop] > TransitData.steepStop ? .steep : .ok }
+        return stopRailOK[stop] ? .ok : .platform                   // Muni Metro / F: accessible platforms only
+    }
+
+    /// One line and direction leaving a stop, and its next scheduled times.
+    struct Departure {
+        let line: Line
+        let headsign: String
+        let stop: Int           // the stop (or platform) it leaves from
+        let next: [Int]         // seconds after midnight
+    }
+
+    /// What leaves these stops next, by line and direction. BART is grouped by direction only,
+    /// since several of its lines share each platform.
+    func departures(_ stops: [Int], at date: Date, count: Int = 2) -> [Departure] {
+        let day = TransitData.dayKey(date), now = TransitData.secondsOfDay(date)
+        var groups: [String: (route: Int, headsign: String, stop: Int, times: [Int])] = [:]
+        for s in stops {
+            for c in callsAt[s] {
+                let p = patterns[c.pattern]
+                guard c.pos < p.stops.count - 1 else { continue }     // end of the line: no one boards
+                let key = lines[p.route].agency == 1 ? "bart|\(p.headsign)" : "\(p.route)|\(p.headsign)"
+                var g = groups[key] ?? (route: p.route, headsign: p.headsign, stop: s, times: [])
+                if let starts = p.starts[day], let i = TransitData.firstIndex(starts, atLeast: now - p.offsets[c.pos]) {
+                    g.times += starts[i..<min(starts.count, i + count)].map { $0 + p.offsets[c.pos] }
+                }
+                groups[key] = g
+            }
+        }
+        return groups.values
+            .map { Departure(line: lines[$0.route], headsign: $0.headsign, stop: $0.stop, next: Array($0.times.sorted().prefix(count))) }
+            .sorted { a, b in
+                let order = a.line.short.localizedStandardCompare(b.line.short)
+                return order == .orderedSame ? a.headsign < b.headsign : order == .orderedAscending
+            }
+    }
+
+    static func dayKey(_ date: Date) -> String {
+        switch Calendar.current.component(.weekday, from: date) {
+        case 1: "sunday"
+        case 7: "saturday"
+        default: "weekday"
+        }
+    }
+
+    static func secondsOfDay(_ date: Date) -> Int {
+        let c = Calendar.current.dateComponents([.hour, .minute, .second], from: date)
+        return (c.hour ?? 0) * 3600 + (c.minute ?? 0) * 60 + (c.second ?? 0)
+    }
+
+    /// First index in a sorted list at or after x.
+    static func firstIndex(_ a: [Int], atLeast x: Int) -> Int? {
+        var lo = 0, hi = a.count
+        while lo < hi { let mid = (lo + hi) / 2; if a[mid] < x { lo = mid + 1 } else { hi = mid } }
+        return lo < a.count ? lo : nil
+    }
 
     /// Stops you can't use while these elevators are out: every platform of that BART station, and the
     /// Muni Metro station underneath when it's a street elevator the two share.
@@ -41,6 +141,19 @@ final class TransitData {
             for i in stopName.indices where stopAgency[i] == 1 && stopStation[i] == o.station { out.insert(i) }
             if o.street, let shared = ElevatorStatus.sharedWithMuni[o.station] {
                 for i in stopName.indices where stopAgency[i] == 0 && stopName[i].contains("\(shared) Station") { out.insert(i) }
+            }
+        }
+        return out
+    }
+
+    /// Muni Metro stops at stations SFMTA says aren't accessible right now: "Powell Station" closes
+    /// "Metro Powell Station/Downtown" and "/Outbound".
+    func closedMuniStops(_ stations: [MuniElevators.Station]) -> Set<Int> {
+        var out = Set<Int>()
+        for st in stations {
+            let key = MuniElevators.key(st.name)
+            for i in stopName.indices where stopAgency[i] == 0 && stopName[i].contains(key) && stopName[i].contains("Station") {
+                out.insert(i)
             }
         }
         return out
@@ -62,19 +175,55 @@ final class TransitData {
         let s = f.stops
         stopName = s.name; stopNode = s.node; stopSlope = s.slope; stopAgency = s.agency
         stopStation = s.station; stopRailOK = s.rail_ok
+        stopCode = s.code ?? Array(repeating: nil, count: s.name.count)
         stopPoint = zip(s.lat, s.lon).map { GeoPoint(lat: $0, lon: $1) }
         let r = f.routes
         lines = r.short.indices.map { Line(short: r.short[$0], long: r.long[$0], type: r.type[$0], agency: r.agency[$0],
                                             color: r.color[$0], text: r.text[$0]) }
         patterns = f.patterns.map {
             Pattern(route: $0.route, headsign: $0.headsign, stops: $0.stops, offsets: $0.offsets,
-                    starts: ["weekday": $0.weekday, "saturday": $0.saturday, "sunday": $0.sunday])
+                    starts: ["weekday": $0.weekday, "saturday": $0.saturday, "sunday": $0.sunday],
+                    shape: $0.shape ?? -1, cuts: $0.cuts ?? [])
         }
+        // shape points are delta encoded across the whole list, like the sidewalk graph
+        var shp: [[[Double]]] = [], x = 0, y = 0, k = 0
+        if let sh = f.shapes {
+            for count in sh.n {
+                var pts: [[Double]] = []
+                pts.reserveCapacity(count)
+                for _ in 0..<count {
+                    x += sh.g[k]; y += sh.g[k + 1]; k += 2
+                    pts.append([Double(x) / 1e6, Double(y) / 1e6])
+                }
+                shp.append(pts)
+            }
+        }
+        shapes = shp
         var calls = Array(repeating: [(pattern: Int, pos: Int)](), count: s.name.count)
         for (pi, p) in patterns.enumerated() {
             for (pos, st) in p.stops.enumerated() { calls[st].append((pi, pos)) }
         }
         callsAt = calls
+        // locals, so nothing below touches self before init is done
+        let pats = patterns, ls = lines, pts = stopPoint
+        let routes = calls.map { cs in Array(Set(cs.map { pats[$0.pattern].route })).sorted() }
+        stopRoutes = routes
+
+        // BART platforms fold into their station; every other stop is its own mark
+        var out: [Mark] = [], station: [String: Int] = [:]
+        for i in s.name.indices where !routes[i].isEmpty {
+            let rail = routes[i].contains { ls[$0].type != 3 }
+            if s.agency[i] == 1, let code = s.station[i] {
+                if let k = station[code] {
+                    let m = out[k]
+                    out[k] = Mark(id: m.id, point: m.point, stops: m.stops + [i], rail: true)
+                    continue
+                }
+                station[code] = out.count
+            }
+            out.append(Mark(id: i, point: pts[i], stops: [i], rail: rail))
+        }
+        marks = out
     }
 }
 
@@ -123,22 +272,9 @@ struct TransitPlanner {
     static let maxRides = 2                // one transfer
     static let boardBuffer = 60            // be at the stop a minute early
     static let transferM = 120.0           // stops this close count as a transfer on foot
-    static let steepStop = 8.33            // a bus ramp onto a sidewalk steeper than ADA's ramp limit
 
     private func canUse(_ stop: Int, _ pattern: Int, _ p: Profile) -> Bool {
-        if closed.contains(stop) { return false }                   // elevator out: no way down or up
-        let line = data.lines[data.patterns[pattern].route]
-        if line.agency == 1 { return true }                         // BART: every station has elevators
-        if line.type == 3 { return !(p.requireRamps && data.stopSlope[stop] > TransitPlanner.steepStop) }
-        return data.stopRailOK[stop]                                // Muni Metro / F: accessible platforms only
-    }
-
-    private static func dayKey(_ date: Date) -> String {
-        switch Calendar.current.component(.weekday, from: date) {
-        case 1: "sunday"
-        case 7: "saturday"
-        default: "weekday"
-        }
+        data.boarding(stop, data.lines[data.patterns[pattern].route], p, closed: closed) == .ok
     }
 
     private enum Parent {
@@ -152,9 +288,8 @@ struct TransitPlanner {
         guard let access = try? router.walkTimes(a, profile: p, limit: TransitPlanner.accessLimit),
               let egress = try? router.walkTimes(b, profile: p, limit: TransitPlanner.accessLimit, toward: true)
         else { return [] }
-        let day = TransitPlanner.dayKey(date)
-        let comps = Calendar.current.dateComponents([.hour, .minute, .second], from: date)
-        let now = (comps.hour ?? 0) * 3600 + (comps.minute ?? 0) * 60 + (comps.second ?? 0)
+        let day = TransitData.dayKey(date)
+        let now = TransitData.secondsOfDay(date)
         let n = data.stopName.count
         let inf = Int.max / 4
 
@@ -264,11 +399,7 @@ struct TransitPlanner {
         return s
     }
 
-    private func firstIndex(_ a: [Int], atLeast x: Int) -> Int? {
-        var lo = 0, hi = a.count
-        while lo < hi { let mid = (lo + hi) / 2; if a[mid] < x { lo = mid + 1 } else { hi = mid } }
-        return lo < a.count ? lo : nil
-    }
+    private func firstIndex(_ a: [Int], atLeast x: Int) -> Int? { TransitData.firstIndex(a, atLeast: x) }
 
     private func nearbyStops(_ s: Int) -> [Int] {
         let here = data.stopPoint[s]
@@ -313,7 +444,7 @@ struct TransitPlanner {
                                   board: data.stopName[boardStop], alight: data.stopName[s],
                                   departs: departs, arrives: start + pat.offsets[alightPos],
                                   stops: alightPos - boardPos, everyMin: headway(pat, boardPos, day, departs),
-                                  path: pat.stops[boardPos...alightPos].map { [data.stopPoint[$0].lon, data.stopPoint[$0].lat] }))
+                                  path: data.ridePath(pi, from: boardPos, to: alightPos)))
                 s = boardStop
                 round -= 1
             default:

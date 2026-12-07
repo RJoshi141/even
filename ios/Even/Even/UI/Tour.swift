@@ -38,7 +38,7 @@ let tourSteps: [TourStep] = [
     .init(spot: .reach, title: "Reach",
           text: "Switch to Reach to see everywhere you can get to in a few minutes. Then the number on the ring becomes a dial you can turn."),
     .init(spot: .tools, title: "Map tools",
-          text: "The legend, a slope layer that colours every sidewalk by steepness, fit to screen, and the map style: Peach, Auburn, Citrus or Midnight."),
+          text: "The legend, bus stops (zoom in, tap one for details), blue zone parking near B, fit to screen, and the map style."),
 ]
 
 struct TourOverlay: View {

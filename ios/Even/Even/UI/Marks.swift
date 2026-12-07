@@ -48,17 +48,22 @@ struct Wordmark: View {
 }
 
 struct CurbMarker: View {
-    enum Kind { case unknown, poorRamp, barrier }
+    enum Kind { case unknown, poorRamp, barrier, ramp }
     let kind: Kind
 
     var body: some View {
-        Text(kind == .unknown ? "?" : kind == .poorRamp ? "!" : "×")
-            .font(.evenFixed(11, .bold))
-            .foregroundStyle(kind == .poorRamp ? Color.ink : Color.white)
-            .frame(width: 18, height: 18)
-            .background(kind == .unknown ? Color(hex: 0x6B7280) : kind == .poorRamp ? Color.sun : Color.risoInk)
-            .overlay(Rectangle().stroke(Color.ink, lineWidth: 1.5))
-            .accessibilityHidden(true)
+        Group {
+            if kind == .ramp {
+                Image(systemName: "checkmark").font(.system(size: 9, weight: .black))
+            } else {
+                Text(kind == .unknown ? "?" : kind == .poorRamp ? "!" : "×").font(.evenFixed(11, .bold))
+            }
+        }
+        .foregroundStyle(kind == .poorRamp ? Color.ink : Color.white)
+        .frame(width: 18, height: 18)
+        .background(kind == .unknown ? Color(hex: 0x6B7280) : kind == .poorRamp ? Color.sun : kind == .ramp ? Color.brand : Color.risoInk)
+        .overlay(Rectangle().stroke(Color.ink, lineWidth: 1.5))
+        .accessibilityHidden(true)
     }
 }
 

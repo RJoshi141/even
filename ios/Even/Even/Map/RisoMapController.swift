@@ -114,6 +114,15 @@ final class RisoMapController: NSObject, MLNMapViewDelegate {
         return GeoPoint(lat: c.latitude, lon: c.longitude)
     }
 
+    var zoom: Double { outer.zoomLevel }
+
+    /// What's on screen as lon/lat bounds, with a margin in points (the map never rotates).
+    func visible(margin: CGFloat = 24) -> (w: Double, s: Double, e: Double, n: Double) {
+        let b = outer.bounds.insetBy(dx: -margin, dy: -margin)
+        let nw = coordinate(at: CGPoint(x: b.minX, y: b.minY)), se = coordinate(at: CGPoint(x: b.maxX, y: b.maxY))
+        return (nw.lon, se.lat, se.lon, nw.lat)
+    }
+
     /// Screen points per meter around a place.
     func pointsPerMeter(at p: GeoPoint) -> CGFloat {
         let a = point(for: p), b = point(for: Geo.east(of: p, meters: 100))

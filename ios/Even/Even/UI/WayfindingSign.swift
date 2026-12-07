@@ -13,7 +13,9 @@ struct WayfindingSign: View {
                     transitSign(j)
                 } else if let route = plan.route, let res = plan.response {
                     routeSign(route, res.profile)
-                    if let best = plan.transit.first { TransitHint(journey: best) { plan.choose(0) } }
+                    if let best = plan.transit.first {
+                        TransitHint(journey: best, elevatorOut: !plan.elevatorWarnings(best).isEmpty) { plan.choose(0) }
+                    }
                     else if let better = plan.betterStart { boxedIn(better.meters) }
                 }
                 else { status }
@@ -36,6 +38,7 @@ struct WayfindingSign: View {
             Label(e, systemImage: "exclamationmark.triangle.fill").font(.even(.subheadline, .semibold)).foregroundStyle(.white)
         } else {
             HStack(spacing: 10) { ProgressView(); Text("Finding a way…").foregroundStyle(Color.darkMute) }
+                .accessibilityElement(children: .combine)
         }
     }
 
@@ -68,17 +71,17 @@ struct WayfindingSign: View {
         let s = route.summary
         let st: (Tone, String, String) = !route.reachesDestination ? (.mid, "!", "Gets close")
             : route.fitsProfile ? (.ok, "✓", "Fits you") : (.bad, "!", "Over limits")
-        let steps = (route.steps ?? []).filter { $0.maneuver != "arrive" }.count
         HStack(alignment: .center, spacing: 12) {
             arrowTile { Image(systemName: "arrow.up").rotationEffect(.degrees(heading(route))) }
             VStack(alignment: .leading, spacing: 0) {
                 Text(Format.duration(s.durationS))
                     .font(.evenFixed(32, .bold)).tracking(-1).foregroundStyle(.white)
                     .contentTransition(.numericText())
-                Text("\(Format.distance(s.distanceM)) · \(steps) \(steps == 1 ? "step" : "steps")")
+                Text(Format.distance(s.distanceM))
                     .font(.even(.caption, .semibold)).monospacedDigit().foregroundStyle(Color.darkMute)
             }
             .animation(.snappy, value: s.durationS)
+            .accessibilityElement(children: .combine)
             Spacer(minLength: 4)
             Explained(!route.reachesDestination
                       ? (plan.betterStart != nil
@@ -89,13 +92,17 @@ struct WayfindingSign: View {
                       : "Even could not find a way that keeps to all your limits. The details say which one this route breaks, and where.") {
                 statusPill(st.0, st.1, st.2)
             }
+            .accessibilityLabel(st.2)
         }
         HStack(spacing: 6) {
-            bullet(slopeTone(s.maxUphill, lim.maxUphill), String(format: "%.1f", s.maxUphill), "climb %",
+            bullet(slopeTone(s.maxUphill, lim.maxUphill), String(format: "%.1f%%", s.maxUphill), AnyView(SlopeGlyph(way: .up)),
+                   "Steepest climb \(String(format: "%.1f", s.maxUphill)) percent",
                    "The steepest uphill stretch on the route, as a grade: \(String(format: "%.1f", s.maxUphill)) ft up for every 100 ft along. Your limit is \(Int(lim.maxUphill))%. Green is under 3%, amber is within your limit, red is over it.")
-            bullet(slopeTone(s.maxDownhill, lim.maxDownhill), String(format: "%.1f", s.maxDownhill), "drop %",
+            bullet(slopeTone(s.maxDownhill, lim.maxDownhill), String(format: "%.1f%%", s.maxDownhill), AnyView(SlopeGlyph(way: .down)),
+                   "Steepest drop \(String(format: "%.1f", s.maxDownhill)) percent",
                    "The steepest downhill stretch, \(String(format: "%.1f", s.maxDownhill))%. Downhill is scored on its own because steep descents are hard to control. Your limit is \(Int(lim.maxDownhill))%.")
-            bullet(s.steps > 0 && lim.avoidSteps ? .bad : .ok, "\(s.steps)", "steps",
+            bullet(s.steps > 0 && lim.avoidSteps ? .bad : .ok, "\(s.steps)", AnyView(StairsGlyph()),
+                   s.steps == 0 ? "No stairs" : "\(s.steps) sets of stairs",
                    s.steps > 0 ? "This route has \(s.steps) set\(s.steps > 1 ? "s" : "") of stairs or steps, because there was no step-free way within your limits."
                                : "No stairs or steps anywhere on this route.")
             detailsButton("Hills, curbs and steps")
@@ -140,6 +147,7 @@ struct WayfindingSign: View {
                 Text("Leave \(TransitFormat.clock(j.departs)) · arrive \(TransitFormat.clock(j.arrives))")
                     .font(.even(.caption, .semibold)).monospacedDigit().foregroundStyle(Color.darkMute)
             }
+            .accessibilityElement(children: .combine)
             Spacer(minLength: 4)
             Button { plan.choose(nil) } label: {
                 Text("Walk instead").font(.even(.footnote, .bold)).foregroundStyle(.white)
@@ -149,11 +157,18 @@ struct WayfindingSign: View {
             .buttonStyle(.plain)
         }
         HStack(spacing: 6) {
-            bullet(.info, "\(j.rides.count)", j.rides.count == 1 ? "ride" : "rides",
+            bullet(.info, "\(j.rides.count)", AnyView(Image(systemName: j.usesBART || j.rides.contains { $0.line.type != 3 } ? "tram.fill" : "bus.fill").font(.system(size: 14, weight: .bold))),
+                   j.rides.count == 1 ? "One ride" : "\(j.rides.count) rides",
                    j.rides.count == 1 ? "One bus or train, no transfers." : "Two rides with one transfer. Transfers inside a station allow time for the elevators.")
-            bullet(.ok, "\(max(1, Int(walkMin.rounded())))", "min \(plan.preset.verb)",
+            bullet(.ok, "\(max(1, Int(walkMin.rounded()))) min", AnyView(MovingPresetIcon(preset: plan.preset, size: 18)),
+                   "\(max(1, Int(walkMin.rounded()))) minutes to \(plan.preset.verb)",
                    "Minutes you'll \(plan.preset.verb) in all, to the first stop, between rides and from the last stop. Every part stays within your limits.")
             detailsButton("Every leg of the trip")
+        }
+        let warn = plan.elevatorWarnings(j)
+        if !warn.isEmpty {
+            ElevatorBanner(level: .out, title: "Elevator out", lines: warn, note: "Use another entrance", compact: true)
+                .padding(.trailing, 3)
         }
     }
 
@@ -173,15 +188,20 @@ struct WayfindingSign: View {
                     .font(.even(.caption, .semibold)).monospacedDigit().foregroundStyle(Color.darkMute)
             }
             .animation(.snappy, value: plan.minutes)
+            .accessibilityElement(children: .combine)
             Spacer(minLength: 4)
             Explained("Of all the sidewalks and crosswalks inside the ring, \(pct)% are ones you can get to in \(plan.minutes) minutes within your limits. The ring is how far you'd get on flat, open ground. The rest is cut off by hills, steps or missing ramps, or the detour around them takes too long.") {
                 statusPill(tone, "\(pct)", "% in reach")
             }
+            .accessibilityLabel("\(pct) percent of paths in reach")
         }
         HStack(spacing: 6) {
-            bullet(.info, r.map { "\(Int(($0.sidewalkM / 1609.344).rounded()))" } ?? "–", "mi of path",
+            let miles = r.map { "\(Int(($0.sidewalkM / 1609.344).rounded()))" } ?? "–"
+            bullet(.info, "\(miles) mi", AnyView(Image(systemName: "point.topleft.down.to.point.bottomright.curvepath").font(.system(size: 14, weight: .bold))),
+                   "\(miles) miles of path you can reach",
                    "The total length of sidewalk and crosswalk you can reach in \(plan.minutes) minutes, the inked lines on the map. Sidewalks on both sides of a street count separately.")
-            bullet(.ink, "\(reached)", reached == 1 ? "station" : "stations",
+            bullet(.ink, "\(reached)", AnyView(Image(systemName: "tram.fill").font(.system(size: 14, weight: .bold))),
+                   "\(reached) \(reached == 1 ? "station" : "stations") in reach",
                    "BART, Muni Metro and Caltrain stations you can get to within your limits in \(plan.minutes) minutes. They turn black on the map. Open the details to route to one.")
             detailsButton("Stations and how to read the ring")
         }
@@ -213,21 +233,22 @@ struct WayfindingSign: View {
         .background(Color.darkRaised, in: Capsule())
     }
 
-    private func bullet(_ tone: Tone, _ value: String, _ label: String, _ tip: String) -> some View {
+    /// An icon for what it is (a climb, a drop, stairs), then the number in its traffic-light pill.
+    private func bullet(_ tone: Tone, _ value: String, _ icon: AnyView, _ spoken: String, _ tip: String) -> some View {
         Explained(tip) {
-            HStack(spacing: 6) {
-                Text(value).font(.evenFixed(12, .bold)).monospacedDigit()
+            HStack(spacing: 5) {
+                icon.foregroundStyle(Color.darkMute).frame(width: 20, height: 20)
+                Text(value).font(.evenFixed(13, .bold)).monospacedDigit()
                     .foregroundStyle(tone.text)
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, 8)
                     .frame(minWidth: 30, minHeight: 30)
                     .background(tone.color, in: Capsule())
                     .contentTransition(.numericText())
-                Text(label).font(.evenFixed(10, .bold)).textCase(.uppercase)
-                    .foregroundStyle(Color.darkMute).lineLimit(1).minimumScaleFactor(0.8)
+                    .lineLimit(1).minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .accessibilityLabel("\(value) \(label)")
+        .accessibilityLabel(spoken)
     }
 
     private func detailsButton(_ title: String) -> some View {
